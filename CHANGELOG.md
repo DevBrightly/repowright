@@ -5,6 +5,19 @@ All notable changes to RepoWright are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-26
+
+### Changed
+
+- Redesigned `rw list` with semantic worktree and synchronization state,
+  terminal-aware paths, restrained color, and collection totals.
+- `rw status` without a project name now uses the same overview.
+
+### Added
+
+- `rw list --paths` to force the path column on narrow terminals.
+- `rw list --no-color` and the standard `NO_COLOR` environment variable.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

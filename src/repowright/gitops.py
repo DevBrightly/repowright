@@ -48,18 +48,6 @@ def summary(project: Project) -> GitSummary:
     )
 
 
-def state_label(git_summary: GitSummary) -> str:
-    if not git_summary.is_git:
-        return "not initialized"
-    parts = [git_summary.branch]
-    parts.append(f"{git_summary.changed} changed" if git_summary.changed else "clean")
-    if git_summary.ahead:
-        parts.append(f"↑{git_summary.ahead}")
-    if git_summary.behind:
-        parts.append(f"↓{git_summary.behind}")
-    return " · ".join(parts)
-
-
 def _package_command(project: Project) -> list[list[str]]:
     package = project.path / "package.json"
     if not package.is_file():

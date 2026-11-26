@@ -15,6 +15,7 @@ from repowright.discovery import (
     discover,
     resolve_project,
 )
+from repowright.display import BOLD, CYAN, paint, render_project_list, supports_color
 from repowright.docs import (
     complete_brief,
     create_brief,
@@ -25,7 +26,6 @@ from repowright.gitops import (
     push_project,
     save_project,
     ship_project,
-    state_label,
     summary,
 )
 from repowright.models import Project, RepowrightError
@@ -87,16 +87,22 @@ def command_list(args: argparse.Namespace) -> None:
             )
         )
         return
-    print(f"{'PROJECT':<28} {'STATE':<34} PATH")
-    for project in projects:
-        print(f"{project.name:<28} {state_label(summary(project)):<34} {project.path}")
+    summaries = {project.path: summary(project) for project in projects}
+    color = supports_color(no_color=args.no_color)
+    print(paint(f"RepoWright · {len(projects)} projects", BOLD + CYAN, enabled=color))
+    print()
+    print(
+        render_project_list(
+            projects,
+            summaries,
+            color=color,
+            show_paths=args.paths,
+        )
+    )
 
 
-def _print_status(project: Project, *, detailed: bool) -> None:
+def _print_status(project: Project) -> None:
     project_summary = summary(project)
-    if not detailed:
-        print(f"{project.name:<28} {state_label(project_summary):<34} {project.path}")
-        return
     print(f"Project: {project.title}")
     print(f"Path: {project.path}")
     print(f"Type: {project.kind}")
@@ -117,12 +123,21 @@ def _print_status(project: Project, *, detailed: bool) -> None:
 def command_status(args: argparse.Namespace) -> None:
     config = _config(args)
     if args.name:
-        _print_status(resolve_project(args.name, config), detailed=True)
+        _print_status(resolve_project(args.name, config))
         return
     projects = discover(config)
-    print(f"{'PROJECT':<28} {'STATE':<34} PATH")
-    for project in projects:
-        _print_status(project, detailed=False)
+    summaries = {project.path: summary(project) for project in projects}
+    color = supports_color(no_color=args.no_color)
+    print(paint(f"RepoWright · {len(projects)} projects", BOLD + CYAN, enabled=color))
+    print()
+    print(
+        render_project_list(
+            projects,
+            summaries,
+            color=color,
+            show_paths=args.paths,
+        )
+    )
 
 
 def command_path(args: argparse.Namespace) -> None:
@@ -425,7 +440,7 @@ def interactive() -> None:
     if not action:
         raise RepowrightError("No action selected.")
     if action == "status":
-        _print_status(project, detailed=True)
+        _print_status(project)
     elif action == "open":
         open_editor(project, config)
     elif action == "terminal":
@@ -458,10 +473,14 @@ def build_parser() -> argparse.ArgumentParser:
     list_parser = sub.add_parser("list", aliases=["ls"], help="list discovered projects")
     list_parser.add_argument("--json", action="store_true")
     list_parser.add_argument("--names", action="store_true", help="print project names only")
+    list_parser.add_argument("--paths", action="store_true", help="always show project paths")
+    list_parser.add_argument("--no-color", action="store_true")
     list_parser.set_defaults(func=command_list)
 
     status = sub.add_parser("status", help="show one project or all projects")
     status.add_argument("name", nargs="?")
+    status.add_argument("--paths", action="store_true", help="always show project paths")
+    status.add_argument("--no-color", action="store_true")
     status.set_defaults(func=command_status)
 
     path = sub.add_parser("path", help="print a project path")

@@ -22,6 +22,11 @@ class ParserTests(unittest.TestCase):
         self.assertTrue(args.no_verify)
         self.assertEqual(args.message, "Update")
 
+    def test_list_exposes_human_display_controls(self) -> None:
+        args = build_parser().parse_args(["list", "--paths", "--no-color"])
+        self.assertTrue(args.paths)
+        self.assertTrue(args.no_color)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -86,6 +86,23 @@ rw open campaign
 rw status campaign
 ```
 
+`rw list` is terminal-aware. It uses the available width, shows paths when there
+is room, and summarizes dirty, unpushed, local-only, and non-Git projects:
+
+```text
+RepoWright · 3 projects
+
+PROJECT              BRANCH                     WORKTREE       SYNC    PATH
+atlas-ui             main                       ● 11 dirty     —       ~/Projects/atlas-ui
+notties-campaign     feat/admin-task-manager    ✓ clean        ↑2      ~/Projects/notties-campaign
+brightug             —                          ○ no Git       —       ~/Projects/brightug
+
+3 projects · 1 dirty · 1 unpushed · 1 no Git
+```
+
+Use `--paths` to force paths on a narrow terminal or `--no-color` to disable
+color for a specific command.
+
 From outside a project, ship it by name:
 
 ```bash
