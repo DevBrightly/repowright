@@ -1,0 +1,265 @@
+# RepoWright
+
+**Craft locally. Ship cleanly.**
+
+RepoWright is a local project manager and shipping workflow for people who have
+too many repositories to keep in their head. Find any project without remembering
+its path, jump into it, inspect it, commit it, push it, or publish it to GitHub
+from one small CLI.
+
+```text
+$ rw ship campaign -m "fix task filters"
+
+notties-campaign · feat/admin-task-manager
+4 changed file(s)
+  M src/app/tasks/page.tsx
+  M src/components/task-list.tsx
+  A src/lib/filters.ts
+  M tests/tasks.test.ts
+
+ 4 files changed, 82 insertions(+), 17 deletions(-)
+
+Commit: fix task filters
+Verification: pnpm test
+Push: feat/admin-task-manager → git@github.com:DevBrightly/notties-campaign.git
+
+Ship this project? [y/N]
+```
+
+One review screen. One normal confirmation. No path hunting and no sequence of Git
+commands.
+
+## Why RepoWright
+
+- Search projects from configured roots with short, ranked fuzzy names.
+- Pick a project interactively when a query is ambiguous.
+- Use the Git project containing your current directory with no project argument.
+- Keep save, push, and ship separate when you need control.
+- Run discovered verification before a commit in the optimized `ship` flow.
+- Publish a project to GitHub without hard-coded owners or SSH aliases.
+- Keep the core dependency-free and script-friendly with `--json`.
+- Keep `project` and `projects` aliases for existing muscle memory.
+
+## Install
+
+RepoWright currently installs from source:
+
+```bash
+git clone https://github.com/DevBrightly/repowright.git
+cd repowright
+uv tool install .
+```
+
+or:
+
+```bash
+pipx install .
+```
+
+The package installs all of these commands:
+
+```text
+rw
+repowright
+projects
+project
+```
+
+Use `rw` everywhere in the documentation.
+
+## Quick start
+
+Create the starter config:
+
+```bash
+rw init
+rw doctor
+```
+
+The default project root is `~/Projects`. Edit
+`~/.config/repowright/config.toml` if your projects live elsewhere.
+
+```bash
+rw list
+rw path campaign
+rw open campaign
+rw status campaign
+```
+
+From outside a project, ship it by name:
+
+```bash
+rw ship campaign -m "fix task filters"
+```
+
+From inside a project, the name is optional:
+
+```bash
+rw ship -m "fix task filters"
+```
+
+Inspect the plan without staging, committing, or pushing:
+
+```bash
+rw ship campaign -m "fix task filters" --dry-run
+```
+
+## Matching projects
+
+Matching is ranked rather than a raw substring search:
+
+1. Exact name, title, or directory name.
+2. Prefix match.
+3. Word or token prefix.
+4. Substring match.
+5. Fuzzy match for small typos.
+
+If multiple projects are equally strong matches, RepoWright opens an `fzf` picker
+in an interactive terminal. In scripts, it exits with a clear ambiguity error
+instead of guessing.
+
+The current directory is preferred automatically when a command can operate on
+"the current project".
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `rw list` | List discovered projects and Git state |
+| `rw status [project]` | Inspect one project or the whole collection |
+| `rw path [project]` | Print only a project path |
+| `rw current` | Print the current project path |
+| `rw open [project]` | Open a project in the configured editor |
+| `rw terminal [project]` | Open a terminal in a project |
+| `rw git [project]` | Open the configured Git UI |
+| `rw docs [project]` | Open project documentation |
+| `rw save [project]` | Review and create a local commit |
+| `rw push [project]` | Push committed changes |
+| `rw ship [project]` | Review, verify, commit, and push in one flow |
+| `rw publish [project]` | Create and connect a GitHub repository |
+| `rw doctor [project]` | Check config, tools, roots, and authentication |
+| `rw brief` | Manage optional private build briefs |
+| `rw completion bash` | Print shell completion |
+| `rw shell-init zsh` | Print shell integration, including `rw cd` |
+
+Use `rw COMMAND --help` for flags and examples.
+
+## Shipping behavior
+
+`rw ship` is the optimized path:
+
+1. Resolve the project, preferring the current Git repository.
+2. Build a review from `git status`, the diff summary, verification, commit
+   message, and push destination.
+3. Ask one confirmation question.
+4. Run verification.
+5. Stage and commit.
+6. Push the current branch.
+
+If verification fails, nothing is staged or committed. If the push fails, the
+new commit remains safe on your machine. `--yes` skips the normal confirmation
+for trusted scripts, and `--dry-run` never mutates anything.
+
+`rw save` and `rw push` remain separate for workflows that need two explicit
+steps.
+
+## Publishing
+
+```bash
+rw publish campaign --private
+rw publish campaign --private --push
+rw publish campaign --public --description "A local task manager"
+```
+
+RepoWright detects the authenticated GitHub owner with `gh` unless `--owner` or
+`publish.owner` is configured. It does not assume a personal SSH alias.
+
+Public publishing checks for common sensitive files such as `.env`, private keys,
+and credential files. Remove them or explicitly pass `--allow-sensitive` after
+review.
+
+Use `rw publish --help` for initial commits, remote protocol options, dry runs, and
+non-interactive flags.
+
+## Configuration
+
+The default file is `~/.config/repowright/config.toml`:
+
+```toml
+[discovery]
+roots = ["~/Projects"]
+max_depth = 4
+follow_nested_repos = false
+
+[launch]
+editor = ""
+terminal = ""
+git_gui = "lazygit"
+
+[verification]
+enabled = true
+commands = []
+
+[publish]
+visibility = "private"
+owner = ""
+protocol = "auto"
+ssh_alias = ""
+
+[docs]
+root = "~/DeveloperDocs"
+owner = ""
+```
+
+See [the configuration reference](docs/configuration.md) for command templates,
+per-workflow verification, environment overrides, and legacy Omarchy examples.
+
+## Shell integration
+
+Add this to your shell configuration if you want `rw cd project-name`:
+
+```bash
+eval "$(rw shell-init zsh)"   # bash, zsh, or fish
+```
+
+Add shell completion:
+
+```bash
+eval "$(rw completion zsh)"   # bash, zsh, or fish
+```
+
+## Safety model
+
+- Normal `ship`, `save`, `push`, and `publish` flows confirm before mutation.
+- `--yes` is explicit consent for non-interactive use.
+- `--dry-run` is available for ship and publish.
+- Public repository creation checks common credential filenames first.
+- `ship` preserves the user's existing index state if commit creation fails.
+- RepoWright never pushes or publishes in the background.
+
+## Platform support
+
+Linux and macOS are the primary supported platforms. Windows has portable config,
+discovery, Git, GitHub CLI, and command-line paths, but terminal and editor
+launching should still be treated as early support until it has broader testing.
+Launchers are configurable when auto-detection does not match your desktop.
+
+## Development
+
+RepoWright has no runtime dependencies outside Python 3.11+ and the external
+commands needed for the operation you choose.
+
+```bash
+python -m compileall -q src
+PYTHONPATH=src python -m unittest discover -s tests -v
+PYTHONPATH=src python -m repowright --help
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Bugs and
+feature proposals belong in [GitHub Issues](https://github.com/DevBrightly/repowright/issues).
+
+## Status
+
+RepoWright is at `0.1.0`. The core is usable today, but the public API, config
+schema, and platform adapters may evolve before `1.0`. See
+[CHANGELOG.md](CHANGELOG.md) for the current release.
