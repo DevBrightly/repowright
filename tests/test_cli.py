@@ -27,6 +27,21 @@ class ParserTests(unittest.TestCase):
         self.assertTrue(args.paths)
         self.assertTrue(args.no_color)
 
+    def test_release_parses_project_and_bump(self) -> None:
+        args = build_parser().parse_args(["release", "demo", "minor", "--push"])
+        self.assertEqual(args.items, ["demo", "minor"])
+        self.assertTrue(args.push)
+
+    def test_check_parses_a_project(self) -> None:
+        args = build_parser().parse_args(["check", "demo"])
+        self.assertEqual(args.name, "demo")
+
+    def test_save_exposes_selective_staging(self) -> None:
+        args = build_parser().parse_args(
+            ["save", "demo", "--only", "README.md", "--only", "src/app.py", "--patch"]
+        )
+        self.assertEqual(args.only, ["README.md", "src/app.py"])
+        self.assertTrue(args.patch)
 
 if __name__ == "__main__":
     unittest.main()

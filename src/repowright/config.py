@@ -29,6 +29,11 @@ owner = ""
 protocol = "auto"
 ssh_alias = ""
 
+[release]
+version_files = []
+changelog = "CHANGELOG.md"
+tag_prefix = "v"
+
 [docs]
 root = "~/DeveloperDocs"
 owner = ""
@@ -50,6 +55,9 @@ class Config:
     publish_owner: str = ""
     publish_protocol: str = "auto"
     publish_ssh_alias: str = ""
+    release_version_files: tuple[str, ...] = ()
+    release_changelog: str = "CHANGELOG.md"
+    release_tag_prefix: str = "v"
     docs_root: Path = Path("~/DeveloperDocs").expanduser()
     docs_owner: str = ""
 
@@ -67,6 +75,38 @@ def _roots_from_environment() -> list[str]:
     if not raw:
         return []
     return [item for item in raw.split(os.pathsep) if item]
+
+
+def _boolean(value: object, key: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "yes", "1"}:
+            return True
+        if normalized in {"false", "no", "0"}:
+            return False
+    raise RepowrightError(f"{key} must be true or false.")
+
+
+def _integer(value: object, key: str, *, minimum: int = 0) -> int:
+    if isinstance(value, bool):
+        raise RepowrightError(f"{key} must be a whole number.")
+    if isinstance(value, int):
+        result = value
+    elif isinstance(value, str) and value.strip().lstrip("+").isdigit():
+        result = int(value.strip())
+    else:
+        raise RepowrightError(f"{key} must be a whole number.")
+    if result < minimum:
+        raise RepowrightError(f"{key} must be at least {minimum}.")
+    return result
+
+
+def _string(value: object, key: str) -> str:
+    if not isinstance(value, str):
+        raise RepowrightError(f"{key} must be a string.")
+    return value
 
 
 def _path_tuple(values: object, fallback: list[str]) -> tuple[Path, ...]:
@@ -94,22 +134,27 @@ def load_config(path: Path | None = None) -> Config:
     launch = data.get("launch", {})
     verification = data.get("verification", {})
     publish = data.get("publish", {})
+    release = data.get("release", {})
     docs = data.get("docs", {})
     if not all(
         isinstance(section, dict)
-        for section in (discovery, launch, verification, publish, docs)
+        for section in (discovery, launch, verification, publish, release, docs)
     ):
         raise RepowrightError(f"Config sections in {config_path} must be TOML tables.")
 
     configured_roots = discovery.get("roots", ["~/Projects"])
+    if not isinstance(configured_roots, list):
+        raise RepowrightError("discovery.roots must be a list of paths.")
     environment_roots = _roots_from_environment()
     if environment_roots:
         configured_roots = environment_roots
 
-    visibility = str(publish.get("visibility", "private")).lower()
+    visibility = _string(
+        publish.get("visibility", "private"), "publish.visibility"
+    ).lower()
     if visibility not in {"private", "public"}:
         raise RepowrightError("publish.visibility must be 'private' or 'public'.")
-    protocol = str(publish.get("protocol", "auto")).lower()
+    protocol = _string(publish.get("protocol", "auto"), "publish.protocol").lower()
     if protocol not in {"auto", "https", "ssh"}:
         raise RepowrightError("publish.protocol must be 'auto', 'https', or 'ssh'.")
 
@@ -117,25 +162,53 @@ def load_config(path: Path | None = None) -> Config:
     if not isinstance(commands, list) or not all(isinstance(item, str) for item in commands):
         raise RepowrightError("verification.commands must be a list of command strings.")
 
+    version_files = release.get("version_files", [])
+    if not isinstance(version_files, list) or not all(
+        isinstance(item, str) for item in version_files
+    ):
+        raise RepowrightError("release.version_files must be a list of paths.")
+
+    configured_editor = _string(launch.get("editor", ""), "launch.editor")
+    configured_terminal = _string(launch.get("terminal", ""), "launch.terminal")
+    configured_git_gui = _string(launch.get("git_gui", "lazygit"), "launch.git_gui")
+
     return Config(
         path=config_path,
         roots=_path_tuple(configured_roots, ["~/Projects"]),
-        max_depth=int(discovery.get("max_depth", 4)),
-        follow_nested_repos=bool(discovery.get("follow_nested_repos", False)),
-        editor=os.environ.get("REPOWRIGHT_EDITOR", str(launch.get("editor", ""))),
-        terminal=os.environ.get("REPOWRIGHT_TERMINAL", str(launch.get("terminal", ""))),
-        git_gui=str(launch.get("git_gui", "lazygit")),
-        verification_enabled=bool(verification.get("enabled", True)),
+        max_depth=_integer(discovery.get("max_depth", 4), "discovery.max_depth"),
+        follow_nested_repos=_boolean(
+            discovery.get("follow_nested_repos", False), "discovery.follow_nested_repos"
+        ),
+        editor=os.environ.get("REPOWRIGHT_EDITOR", configured_editor),
+        terminal=os.environ.get("REPOWRIGHT_TERMINAL", configured_terminal),
+        git_gui=configured_git_gui,
+        verification_enabled=_boolean(
+            verification.get("enabled", True), "verification.enabled"
+        ),
         verification_commands=tuple(commands),
         publish_visibility=visibility,
         publish_owner=os.environ.get(
             "REPOWRIGHT_GITHUB_OWNER",
-            os.environ.get("PROJECT_GITHUB_OWNER", str(publish.get("owner", ""))),
+            os.environ.get(
+                "PROJECT_GITHUB_OWNER",
+                _string(publish.get("owner", ""), "publish.owner"),
+            ),
         ),
         publish_protocol=protocol,
-        publish_ssh_alias=str(publish.get("ssh_alias", "")),
-        docs_root=Path(str(docs.get("root", "~/DeveloperDocs"))).expanduser().resolve(),
-        docs_owner=str(docs.get("owner", "")),
+        publish_ssh_alias=_string(publish.get("ssh_alias", ""), "publish.ssh_alias"),
+        release_version_files=tuple(version_files),
+        release_changelog=_string(
+            release.get("changelog", "CHANGELOG.md"),
+            "release.changelog",
+        ),
+        release_tag_prefix=_string(
+            release.get("tag_prefix", "v"),
+            "release.tag_prefix",
+        ),
+        docs_root=Path(
+            _string(docs.get("root", "~/DeveloperDocs"), "docs.root")
+        ).expanduser().resolve(),
+        docs_owner=_string(docs.get("owner", ""), "docs.owner"),
     )
 
 

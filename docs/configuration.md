@@ -70,12 +70,17 @@ commands = ["python -m unittest", "npm run lint"]
 Commands run sequentially in the project directory. Any failure stops shipping
 before files are staged.
 
-When `commands` is empty, RepoWright runs the `test` script from `package.json`
-using the detected package manager. Projects with no known verification command
-are still shippable; the preview simply reports no verification.
+When `commands` is empty, RepoWright detects verification from the project:
 
-Use `--no-verify` for an individual command when verification is intentionally
-unnecessary.
+1. An executable `scripts/check.sh`.
+2. The `test` script in `package.json`, using the detected package manager.
+3. `pytest` configuration or a `tests` directory in a Python project.
+4. `Cargo.toml`, `go.mod`, or a `check`/`test` target in a `Makefile`.
+
+Projects with no known verification command are still shippable; the preview
+simply reports no verification. Run the same checks without committing with
+`rw check`. Use `--no-verify` on `save` and `ship` when verification is
+intentionally unnecessary.
 
 ## Publishing
 
@@ -98,6 +103,25 @@ Repository owner environment overrides:
 
 - `REPOWRIGHT_GITHUB_OWNER`
 - `PROJECT_GITHUB_OWNER` for legacy workflows
+
+## Releases
+
+```toml
+[release]
+version_files = []
+changelog = "CHANGELOG.md"
+tag_prefix = "v"
+```
+
+- `version_files`: paths to keep in sync. When empty, RepoWright detects
+  `package.json`, `manifest.json`, `pyproject.toml`, `Cargo.toml`, and a matching
+  `src/<name>/__init__.py`. All detected versions must agree.
+- `changelog`: changelog updated by `rw release`. Pass `--no-changelog` to skip.
+- `tag_prefix`: prefix for release tags, so `0.2.0` becomes `v0.2.0`.
+
+`rw release` refuses to run with a dirty working tree or an existing tag. It
+runs verification before changing version files, and restores them if the
+commit fails. Release commits and tags stay local unless `--push` is passed.
 
 ## Private docs
 

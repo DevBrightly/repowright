@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from repowright.config import default_config_path, load_config, write_starter_config
+from repowright.models import RepowrightError
 
 
 class ConfigTests(unittest.TestCase):
@@ -71,6 +72,42 @@ ssh_alias = "github-work"
             path.write_text("[discovery]\nroots = [\"custom\"]\n")
             write_starter_config(path)
             self.assertIn("custom", path.read_text())
+
+    def test_string_booleans_are_parsed_instead_of_truthy(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config_path = Path(temporary) / "config.toml"
+            config_path.write_text('[verification]\nenabled = "false"\n')
+            config = load_config(config_path)
+        self.assertFalse(config.verification_enabled)
+
+    def test_release_settings_are_loaded(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config_path = Path(temporary) / "config.toml"
+            config_path.write_text(
+                '[release]\nversion_files = ["package.json", "manifest.json"]\n'
+                'changelog = "NEWS.md"\ntag_prefix = ""\n'
+            )
+            config = load_config(config_path)
+        self.assertEqual(
+            config.release_version_files,
+            ("package.json", "manifest.json"),
+        )
+        self.assertEqual(config.release_changelog, "NEWS.md")
+        self.assertEqual(config.release_tag_prefix, "")
+
+    def test_invalid_boolean_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config_path = Path(temporary) / "config.toml"
+            config_path.write_text('[verification]\nenabled = "sometimes"\n')
+            with self.assertRaisesRegex(RepowrightError, "verification.enabled"):
+                load_config(config_path)
+
+    def test_invalid_depth_is_reported_without_a_traceback(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config_path = Path(temporary) / "config.toml"
+            config_path.write_text('[discovery]\nmax_depth = "deep"\n')
+            with self.assertRaisesRegex(RepowrightError, "discovery.max_depth"):
+                load_config(config_path)
 
     def test_default_path_follows_xdg_config_home(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

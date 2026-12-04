@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import shlex
 import shutil
+import subprocess
 import tempfile
+import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 
 from repowright.config import Config
 from repowright.models import GitSummary, Project, RepowrightError
 from repowright.process import run, run_live
-from repowright.ui import confirm, prompt_text
+from repowright.ui import confirm, is_interactive, prompt_text
 
 
 def summary(project: Project) -> GitSummary:
@@ -67,6 +72,50 @@ def _package_command(project: Project) -> list[list[str]]:
     return [["npm", "test"]]
 
 
+def _detected_verification(project: Project) -> list[list[str]]:
+    if os.name != "nt":
+        script = project.path / "scripts" / "check.sh"
+        if script.is_file() and os.access(script, os.X_OK):
+            return [[str(script)]]
+
+    package_commands = _package_command(project)
+    if package_commands:
+        return package_commands
+
+    pyproject = project.path / "pyproject.toml"
+    if pyproject.is_file():
+        pytest_configured = (project.path / "pytest.ini").is_file()
+        if not pytest_configured:
+            try:
+                data = tomllib.loads(pyproject.read_text())
+            except (OSError, tomllib.TOMLDecodeError):
+                data = {}
+            tool = data.get("tool", {})
+            pytest_configured = isinstance(tool, dict) and isinstance(
+                tool.get("pytest"), dict
+            )
+        if pytest_configured:
+            return [["python", "-m", "pytest"]]
+        if (project.path / "tests").is_dir():
+            return [["python", "-m", "unittest", "discover", "-s", "tests"]]
+
+    if (project.path / "Cargo.toml").is_file():
+        return [["cargo", "test"]]
+    if (project.path / "go.mod").is_file():
+        return [["go", "test", "./..."]]
+
+    makefile = project.path / "Makefile"
+    if makefile.is_file():
+        try:
+            text = makefile.read_text()
+        except OSError:
+            text = ""
+        for target in ("check", "test"):
+            if re.search(rf"(?m)^{target}\s*:", text):
+                return [["make", target]]
+    return []
+
+
 def verification_commands(project: Project, config: Config) -> list[list[str]]:
     if not config.verification_enabled:
         return []
@@ -76,19 +125,47 @@ def verification_commands(project: Project, config: Config) -> list[list[str]]:
             for command in config.verification_commands
             if command.strip()
         ]
-    return _package_command(project)
+    return _detected_verification(project)
 
 
 def _display_command(command: list[str]) -> str:
     return shlex.join(command)
 
 
-def _verify(commands: list[list[str]], project: Project) -> None:
+def _verify(
+    commands: list[list[str]],
+    project: Project,
+    *,
+    failure_message: str = "Verification failed. Nothing was staged, committed, or pushed.",
+) -> None:
     for command in commands:
         print(f"Verification: {_display_command(command)}")
         result = run_live(command, cwd=project.path)
         if result.returncode != 0:
-            raise RepowrightError("Verification failed. Nothing was staged, committed, or pushed.")
+            raise RepowrightError(failure_message)
+
+
+def run_verification(
+    project: Project,
+    config: Config,
+    *,
+    failure_message: str = "Verification failed.",
+) -> list[list[str]]:
+    commands = verification_commands(project, config)
+    if commands:
+        _verify(commands, project, failure_message=failure_message)
+    return commands
+
+
+def check_project(project: Project, config: Config) -> None:
+    if not config.verification_enabled:
+        print("Verification is disabled in the configuration.")
+        return
+    commands = run_verification(project, config)
+    if not commands:
+        print("No verification command detected or configured.")
+        return
+    print("Verification passed.")
 
 
 def _index_backup(project: Project) -> Path | None:
@@ -137,6 +214,16 @@ def _diff_stat(project: Project) -> str:
     return result.stdout.strip()
 
 
+def _stage_label(paths: Sequence[str] | None, patch: bool) -> str | None:
+    if patch and paths:
+        return f"selected hunks in {', '.join(paths)}"
+    if patch:
+        return "selected hunks"
+    if paths:
+        return ", ".join(paths)
+    return None
+
+
 def _print_preview(
     project: Project,
     project_summary: GitSummary,
@@ -144,6 +231,7 @@ def _print_preview(
     verify_commands: list[list[str]],
     *,
     will_push: bool,
+    stage_label: str | None = None,
 ) -> None:
     print(f"{project.title} · {project_summary.branch}")
     status_lines = _status_lines(project) if project_summary.changed else []
@@ -161,6 +249,8 @@ def _print_preview(
         print("Working tree: clean")
     if message:
         print(f"Commit: {message}")
+    if stage_label:
+        print(f"Stage: {stage_label}")
     if verify_commands:
         print("Verification: " + ", ".join(_display_command(item) for item in verify_commands))
     if will_push:
@@ -168,16 +258,33 @@ def _print_preview(
     print()
 
 
+def _stage(
+    project: Project,
+    paths: Sequence[str] | None,
+    patch: bool,
+) -> subprocess.CompletedProcess[str]:
+    if patch:
+        command = ["git", "add", "--patch"]
+        if paths:
+            command.extend(["--", *paths])
+        return run_live(command, cwd=project.path)
+    command = ["git", "add", "--", *paths] if paths else ["git", "add", "--all"]
+    return run(command, cwd=project.path)
+
+
 def _prepare_commit(
     project: Project,
     config: Config,
     message: str,
-    run_verification: bool,
+    verify: bool,
+    *,
+    paths: Sequence[str] | None = None,
+    patch: bool = False,
 ) -> None:
-    commands = verification_commands(project, config) if run_verification else []
+    commands = verification_commands(project, config) if verify else []
     _verify(commands, project)
     backup = _index_backup(project)
-    add = run(["git", "add", "--all"], cwd=project.path)
+    add = _stage(project, paths, patch)
     if add.returncode != 0:
         repowright_error = RepowrightError(add.stderr.strip() or "Staging failed.")
         _restore_index(project, backup)
@@ -202,12 +309,16 @@ def save_project(
     yes: bool = False,
     verify: bool = True,
     dry_run: bool = False,
+    paths: Sequence[str] | None = None,
+    patch: bool = False,
 ) -> None:
     project_summary = summary(project)
     if not project_summary.is_git:
         raise RepowrightError(
             f"{project.title} is not a Git repository. Use `rw publish` when it is ready."
         )
+    if patch and not is_interactive():
+        raise RepowrightError("--patch requires an interactive terminal.")
     if not project_summary.changed:
         print(f"{project.title} is clean; nothing to save.")
         return
@@ -216,12 +327,19 @@ def save_project(
     if not message:
         raise RepowrightError("A commit message is required. Use -m/--message.")
     verify_commands = verification_commands(project, config) if verify else []
-    _print_preview(project, project_summary, message, verify_commands, will_push=False)
+    _print_preview(
+        project,
+        project_summary,
+        message,
+        verify_commands,
+        will_push=False,
+        stage_label=_stage_label(paths, patch),
+    )
     if dry_run:
         return
     if not yes and not confirm("Save this commit locally?", default=False):
         raise RepowrightError("Cancelled before saving.")
-    _prepare_commit(project, config, message, verify)
+    _prepare_commit(project, config, message, verify, paths=paths, patch=patch)
     print("Saved locally. Nothing was pushed.")
 
 
@@ -275,6 +393,8 @@ def ship_project(
     yes: bool = False,
     verify: bool = True,
     dry_run: bool = False,
+    paths: Sequence[str] | None = None,
+    patch: bool = False,
 ) -> None:
     project_summary = summary(project)
     if not project_summary.is_git:
@@ -283,6 +403,8 @@ def ship_project(
         )
     if not project_summary.remote:
         raise RepowrightError("No origin is configured. Use `rw publish` first.")
+    if patch and not is_interactive():
+        raise RepowrightError("--patch requires an interactive terminal.")
     needs_push = not project_summary.has_upstream or project_summary.ahead > 0
     if not project_summary.changed and not needs_push:
         print(f"{project.title} is already shipped. Nothing to do.")
@@ -302,6 +424,7 @@ def ship_project(
         message if project_summary.changed else None,
         verify_commands,
         will_push=True,
+        stage_label=_stage_label(paths, patch) if project_summary.changed else None,
     )
     if dry_run:
         print("Dry run: no files were staged, no commit was created, and nothing was pushed.")
@@ -311,7 +434,7 @@ def ship_project(
 
     if project_summary.changed:
         assert message is not None
-        _prepare_commit(project, config, message, verify)
+        _prepare_commit(project, config, message, verify, paths=paths, patch=patch)
     refreshed = summary(project)
     _push(project, refreshed, yes=True)
     print(f"Shipped {project.title}.")

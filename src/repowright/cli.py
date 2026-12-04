@@ -23,6 +23,7 @@ from repowright.docs import (
     open_project_docs,
 )
 from repowright.gitops import (
+    check_project,
     push_project,
     save_project,
     ship_project,
@@ -32,6 +33,7 @@ from repowright.models import Project, RepowrightError
 from repowright.platform import open_editor, open_git_gui, open_terminal
 from repowright.process import run
 from repowright.publish import publish_project
+from repowright.release import SEMVER, release_project
 from repowright.ui import choose, is_interactive, prompt_text
 
 
@@ -46,6 +48,8 @@ COMMANDS = (
     "docs",
     "doctor",
     "init",
+    "check",
+    "release",
     "save",
     "push",
     "ship",
@@ -241,6 +245,43 @@ def command_doctor(args: argparse.Namespace) -> None:
     print("\nRead-only diagnosis complete.")
 
 
+def command_check(args: argparse.Namespace) -> None:
+    config = _config(args)
+    check_project(_selected(args, config), config)
+
+
+def _release_request(items: list[str]) -> tuple[str | None, str]:
+    if len(items) > 2:
+        raise RepowrightError("Usage: rw release [PROJECT] [patch|minor|major|X.Y.Z]")
+    if not items:
+        return None, "patch"
+    if len(items) == 1:
+        item = items[0]
+        if item in {"patch", "minor", "major"} or SEMVER.fullmatch(item):
+            return None, item
+        return item, "patch"
+    return items[0], items[1]
+
+
+def command_release(args: argparse.Namespace) -> None:
+    config = _config(args)
+    project_name, change = _release_request(args.items)
+    if project_name:
+        project = resolve_project(project_name, config)
+    else:
+        project = resolve_project(None, config, prefer_current=True)
+    release_project(
+        project,
+        config,
+        change,
+        yes=args.yes,
+        dry_run=args.dry_run,
+        push=args.push,
+        verify=not args.no_verify,
+        changelog=not args.no_changelog,
+    )
+
+
 def command_save(args: argparse.Namespace) -> None:
     config = _config(args)
     save_project(
@@ -250,6 +291,8 @@ def command_save(args: argparse.Namespace) -> None:
         yes=args.yes,
         verify=not args.no_verify,
         dry_run=args.dry_run,
+        paths=args.only,
+        patch=args.patch,
     )
 
 
@@ -266,6 +309,8 @@ def command_ship(args: argparse.Namespace) -> None:
         yes=args.yes,
         verify=not args.no_verify,
         dry_run=args.dry_run,
+        paths=args.only,
+        patch=args.patch,
     )
 
 
@@ -385,7 +430,7 @@ _rw_complete() {{
     COMPREPLY=( $(compgen -W "{command_words}" -- "$cur") )
     return
   fi
-  project_commands="status path open terminal git docs save push ship publish brief"
+  project_commands="status path open terminal git docs check release save push ship publish brief"
   if [[ " $project_commands " == *" ${{COMP_WORDS[1]}} "* ]]; then
     COMPREPLY=( $(compgen -W "$(command rw list --names 2>/dev/null)" -- "$cur") )
   fi
@@ -403,7 +448,7 @@ _rw() {{
     return
   fi
   case $words[2] in
-    status|path|open|terminal|git|docs|save|push|ship|publish|brief)
+    status|path|open|terminal|git|docs|check|release|save|push|ship|publish|brief)
       projects=(${{(f)"$(command rw list --names 2>/dev/null)"}})
       _describe 'project' projects
       ;;
@@ -417,7 +462,7 @@ complete -c rw -f
 for cmd in {command_words}
     complete -c rw -n "__fish_use_subcommand" -a $cmd
 end
-complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs save push ship publish brief" -a "(command rw list --names 2>/dev/null)"
+complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs check release save push ship publish brief" -a "(command rw list --names 2>/dev/null)"
 """
     raise RepowrightError("Supported shells: bash, zsh, fish.")
 
@@ -506,6 +551,35 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--force", action="store_true")
     init.set_defaults(func=command_init)
 
+    check = sub.add_parser("check", help="run the project's verification commands")
+    check.add_argument("name", nargs="?")
+    check.set_defaults(func=command_check)
+
+    release = sub.add_parser(
+        "release",
+        help="bump versions, update the changelog, and tag",
+        epilog=(
+            "Examples:\n"
+            "  rw release patch\n"
+            "  rw release minor\n"
+            "  rw release campaign 1.2.0\n"
+            "  rw release minor --push"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    release.add_argument(
+        "items",
+        nargs="*",
+        metavar="PROJECT|VERSION",
+        help="optional project name and patch/minor/major/X.Y.Z",
+    )
+    release.add_argument("--no-verify", action="store_true")
+    release.add_argument("--no-changelog", action="store_true")
+    release.add_argument("--push", action="store_true", help="push the release commit and tag")
+    release.add_argument("--yes", action="store_true", help="skip confirmation")
+    release.add_argument("--dry-run", action="store_true")
+    release.set_defaults(func=command_release)
+
     for name, help_text, function in (
         ("save", "preview and create a local commit", command_save),
         ("push", "push committed changes", command_push),
@@ -518,6 +592,18 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("-m", "--message")
             command.add_argument("--no-verify", action="store_true")
             command.add_argument("--dry-run", action="store_true")
+            command.add_argument(
+                "--only",
+                action="append",
+                metavar="PATH",
+                help="stage only this path (repeatable)",
+            )
+            command.add_argument(
+                "-p",
+                "--patch",
+                action="store_true",
+                help="choose hunks interactively",
+            )
         command.set_defaults(func=function)
 
     publish = sub.add_parser("publish", help="create and connect a GitHub repository")

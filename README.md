@@ -150,6 +150,8 @@ The current directory is preferred automatically when a command can operate on
 | `rw terminal [project]` | Open a terminal in a project |
 | `rw git [project]` | Open the configured Git UI |
 | `rw docs [project]` | Open project documentation |
+| `rw check [project]` | Run detected or configured verification |
+| `rw release [project] [bump]` | Bump versions, update the changelog, and tag |
 | `rw save [project]` | Review and create a local commit |
 | `rw push [project]` | Push committed changes |
 | `rw ship [project]` | Review, verify, commit, and push in one flow |
@@ -179,6 +181,43 @@ for trusted scripts, and `--dry-run` never mutates anything.
 
 `rw save` and `rw push` remain separate for workflows that need two explicit
 steps.
+
+### Staging only what belongs in the commit
+
+`save` and `ship` stage the whole working tree by default. To keep unrelated
+work out of the commit, list paths or choose hunks interactively:
+
+```bash
+rw save -m "add task filters" --only src/tasks.py --only tests/test_tasks.py
+rw save -m "add task filters" --patch
+```
+
+The same flags work with `ship`.
+
+## Checking and releasing
+
+Run the project's verification without staging or committing:
+
+```bash
+rw check
+rw check campaign
+```
+
+RepoWright uses `verification.commands` when configured. Otherwise it detects a
+project check script, `package.json`, Python, Cargo, Go, or a Makefile target.
+
+`rw release` bumps every version file, moves the changelog entries under the new
+version, runs verification, commits, and tags:
+
+```bash
+rw release patch
+rw release minor --push
+rw release campaign 1.2.0 --dry-run
+```
+
+It detects `package.json`, `manifest.json`, `pyproject.toml`, `Cargo.toml`, and
+a matching `src/<name>/__init__.py`. If the files disagree, it stops before
+changing anything. Release commits are local unless `--push` is passed.
 
 ## Publishing
 
@@ -222,6 +261,11 @@ visibility = "private"
 owner = ""
 protocol = "auto"
 ssh_alias = ""
+
+[release]
+version_files = []
+changelog = "CHANGELOG.md"
+tag_prefix = "v"
 
 [docs]
 root = "~/DeveloperDocs"
@@ -267,8 +311,7 @@ RepoWright has no runtime dependencies outside Python 3.11+ and the external
 commands needed for the operation you choose.
 
 ```bash
-python -m compileall -q src
-PYTHONPATH=src python -m unittest discover -s tests -v
+./scripts/check.sh
 PYTHONPATH=src python -m repowright --help
 ```
 
@@ -277,6 +320,6 @@ feature proposals belong in [GitHub Issues](https://github.com/DevBrightly/repow
 
 ## Status
 
-RepoWright is at `0.1.0`. The core is usable today, but the public API, config
+RepoWright is at `0.1.1`. The core is usable today, but the public API, config
 schema, and platform adapters may evolve before `1.0`. See
 [CHANGELOG.md](CHANGELOG.md) for the current release.

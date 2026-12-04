@@ -5,6 +5,23 @@ All notable changes to RepoWright are documented here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- `rw check` runs detected or configured verification without staging or
+  committing.
+- `rw release` bumps every version file, updates the changelog, runs
+  verification, commits, and tags. `--push` also pushes the commit and tag.
+- `rw save --only PATH` and `--patch` (also on `ship`) keep unrelated work out of
+  the commit.
+- `[release]` configuration for version files, changelog, and tag prefix.
+- Verification auto-detection for project check scripts, Python, Cargo, Go, and
+  Makefiles.
+
+### Changed
+
+- Configuration validates booleans, integers, lists, and text values instead of
+  accepting loosely coerced values.
+
 ## [0.1.1] - 2026-11-26
 
 ### Changed

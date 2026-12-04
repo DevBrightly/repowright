@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from repowright.config import Config
-from repowright.gitops import ship_project, summary
+from repowright.gitops import save_project, ship_project, summary
 from repowright.models import RepowrightError
 
 
@@ -97,6 +97,27 @@ class GitShipTests(unittest.TestCase):
         staged = git(self.project, "diff", "--cached", "--name-only").stdout.strip()
         self.assertEqual(staged, "README.md")
 
+    def test_save_can_stage_only_selected_paths(self) -> None:
+        (self.project / "README.md").write_text("# Test\nSelected\n")
+        (self.project / "other.txt").write_text("other\n")
+        save_project(
+            self.repowright_project,
+            self.config,
+            message="Only the README",
+            yes=True,
+            verify=False,
+            paths=["README.md"],
+        )
+        committed = git(
+            self.project,
+            "show",
+            "--name-only",
+            "--pretty=format:",
+            "HEAD",
+        ).stdout.splitlines()
+        self.assertEqual(committed, ["README.md"])
+        status = git(self.project, "status", "--short").stdout
+        self.assertIn("?? other.txt", status)
 
 if __name__ == "__main__":
     unittest.main()
