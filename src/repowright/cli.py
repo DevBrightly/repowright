@@ -31,6 +31,7 @@ from repowright.gitops import (
 )
 from repowright.models import Project, RepowrightError
 from repowright.platform import open_editor, open_git_gui, open_terminal
+from repowright.pr import create_pr, merge_pr, pr_status
 from repowright.process import run
 from repowright.publish import publish_project
 from repowright.release import SEMVER, release_project
@@ -50,6 +51,7 @@ COMMANDS = (
     "init",
     "check",
     "release",
+    "pr",
     "save",
     "push",
     "ship",
@@ -282,6 +284,43 @@ def command_release(args: argparse.Namespace) -> None:
     )
 
 
+def command_pr_create(args: argparse.Namespace) -> None:
+    config = _config(args)
+    create_pr(
+        _selected(args, config),
+        title=args.title,
+        body=args.body,
+        base=args.base,
+        draft=args.draft,
+        yes=args.yes,
+        dry_run=args.dry_run,
+    )
+
+
+def command_pr_status(args: argparse.Namespace) -> None:
+    config = _config(args)
+    pr_status(_selected(args, config), json_output=args.json)
+
+
+def command_pr_merge(args: argparse.Namespace) -> None:
+    config = _config(args)
+    if args.rebase:
+        strategy = "rebase"
+    elif args.merge_commit:
+        strategy = "merge"
+    else:
+        strategy = "squash"
+    merge_pr(
+        _selected(args, config),
+        strategy=strategy,
+        delete_branch=not args.keep_branch,
+        wait=args.wait,
+        timeout=args.timeout,
+        yes=args.yes,
+        dry_run=args.dry_run,
+    )
+
+
 def command_save(args: argparse.Namespace) -> None:
     config = _config(args)
     save_project(
@@ -430,7 +469,7 @@ _rw_complete() {{
     COMPREPLY=( $(compgen -W "{command_words}" -- "$cur") )
     return
   fi
-  project_commands="status path open terminal git docs check release save push ship publish brief"
+  project_commands="status path open terminal git docs check release pr save push ship publish brief"
   if [[ " $project_commands " == *" ${{COMP_WORDS[1]}} "* ]]; then
     COMPREPLY=( $(compgen -W "$(command rw list --names 2>/dev/null)" -- "$cur") )
   fi
@@ -448,7 +487,7 @@ _rw() {{
     return
   fi
   case $words[2] in
-    status|path|open|terminal|git|docs|check|release|save|push|ship|publish|brief)
+    status|path|open|terminal|git|docs|check|release|pr|save|push|ship|publish|brief)
       projects=(${{(f)"$(command rw list --names 2>/dev/null)"}})
       _describe 'project' projects
       ;;
@@ -462,7 +501,7 @@ complete -c rw -f
 for cmd in {command_words}
     complete -c rw -n "__fish_use_subcommand" -a $cmd
 end
-complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs check release save push ship publish brief" -a "(command rw list --names 2>/dev/null)"
+complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs check release pr save push ship publish brief" -a "(command rw list --names 2>/dev/null)"
 """
     raise RepowrightError("Supported shells: bash, zsh, fish.")
 
@@ -579,6 +618,56 @@ def build_parser() -> argparse.ArgumentParser:
     release.add_argument("--yes", action="store_true", help="skip confirmation")
     release.add_argument("--dry-run", action="store_true")
     release.set_defaults(func=command_release)
+
+    pr = sub.add_parser("pr", help="create, inspect, and merge pull requests")
+    pr_sub = pr.add_subparsers(dest="pr_command", required=True)
+
+    pr_create = pr_sub.add_parser("create", help="push the branch and open a pull request")
+    pr_create.add_argument("name", nargs="?", help="project name")
+    pr_create.add_argument("-t", "--title")
+    pr_create.add_argument("-b", "--body")
+    pr_create.add_argument("--base", help="base branch (defaults to the repository default)")
+    pr_create.add_argument("--draft", action="store_true")
+    pr_create.add_argument("--yes", action="store_true", help="skip confirmation")
+    pr_create.add_argument("--dry-run", action="store_true")
+    pr_create.set_defaults(func=command_pr_create)
+
+    pr_status_parser = pr_sub.add_parser("status", help="show the current branch's pull request")
+    pr_status_parser.add_argument("name", nargs="?", help="project name")
+    pr_status_parser.add_argument("--json", action="store_true")
+    pr_status_parser.set_defaults(func=command_pr_status)
+
+    pr_merge = pr_sub.add_parser("merge", help="merge the current branch's pull request")
+    pr_merge.add_argument("name", nargs="?", help="project name")
+    strategy = pr_merge.add_mutually_exclusive_group()
+    strategy.add_argument("--squash", action="store_true", help="squash commits (default)")
+    strategy.add_argument(
+        "--merge",
+        dest="merge_commit",
+        action="store_true",
+        help="create a merge commit",
+    )
+    strategy.add_argument("--rebase", action="store_true", help="rebase and fast-forward")
+    pr_merge.add_argument(
+        "--keep-branch",
+        action="store_true",
+        help="keep the head branch after merging",
+    )
+    pr_merge.add_argument(
+        "--wait",
+        action="store_true",
+        help="wait for running checks before merging",
+    )
+    pr_merge.add_argument(
+        "--timeout",
+        type=int,
+        default=900,
+        metavar="SECONDS",
+        help="how long --wait should wait (default: 900)",
+    )
+    pr_merge.add_argument("--yes", action="store_true", help="skip confirmation")
+    pr_merge.add_argument("--dry-run", action="store_true")
+    pr_merge.set_defaults(func=command_pr_merge)
 
     for name, help_text, function in (
         ("save", "preview and create a local commit", command_save),

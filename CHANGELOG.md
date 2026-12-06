@@ -11,6 +11,8 @@ All notable changes to RepoWright are documented here. The project follows
   committing.
 - `rw release` bumps every version file, updates the changelog, runs
   verification, commits, and tags. `--push` also pushes the commit and tag.
+- `rw pr create`, `rw pr status`, and `rw pr merge` create and inspect pull
+  requests, gate merges on checks, and return to the default branch afterwards.
 - `rw save --only PATH` and `--patch` (also on `ship`) keep unrelated work out of
   the commit.
 - `[release]` configuration for version files, changelog, and tag prefix.

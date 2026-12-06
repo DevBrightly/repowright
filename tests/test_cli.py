@@ -43,5 +43,31 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(args.only, ["README.md", "src/app.py"])
         self.assertTrue(args.patch)
 
+    def test_pr_create_parses_options(self) -> None:
+        args = build_parser().parse_args(
+            ["pr", "create", "demo", "-t", "Title", "--draft", "--base", "main"]
+        )
+        self.assertEqual(args.pr_command, "create")
+        self.assertEqual(args.name, "demo")
+        self.assertEqual(args.title, "Title")
+        self.assertTrue(args.draft)
+        self.assertEqual(args.base, "main")
+
+    def test_pr_status_exposes_json(self) -> None:
+        args = build_parser().parse_args(["pr", "status", "demo", "--json"])
+        self.assertEqual(args.pr_command, "status")
+        self.assertTrue(args.json)
+
+    def test_pr_merge_defaults_to_squash_and_waits_on_request(self) -> None:
+        args = build_parser().parse_args(["pr", "merge", "demo", "--wait"])
+        self.assertFalse(args.merge_commit)
+        self.assertFalse(args.rebase)
+        self.assertTrue(args.wait)
+        rebase = build_parser().parse_args(["pr", "merge", "demo", "--rebase"])
+        self.assertTrue(rebase.rebase)
+        merge = build_parser().parse_args(["pr", "merge", "demo", "--merge"])
+        self.assertTrue(merge.merge_commit)
+
+
 if __name__ == "__main__":
     unittest.main()

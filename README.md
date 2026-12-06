@@ -152,6 +152,9 @@ The current directory is preferred automatically when a command can operate on
 | `rw docs [project]` | Open project documentation |
 | `rw check [project]` | Run detected or configured verification |
 | `rw release [project] [bump]` | Bump versions, update the changelog, and tag |
+| `rw pr create [project]` | Push the branch and open a pull request |
+| `rw pr status [project]` | Show PR checks, reviews, and mergeability |
+| `rw pr merge [project]` | Merge the PR and return to the default branch |
 | `rw save [project]` | Review and create a local commit |
 | `rw push [project]` | Push committed changes |
 | `rw ship [project]` | Review, verify, commit, and push in one flow |
@@ -218,6 +221,27 @@ rw release campaign 1.2.0 --dry-run
 It detects `package.json`, `manifest.json`, `pyproject.toml`, `Cargo.toml`, and
 a matching `src/<name>/__init__.py`. If the files disagree, it stops before
 changing anything. Release commits are local unless `--push` is passed.
+
+## Pull requests
+
+`rw pr` uses the authenticated `gh` CLI and targets the repository's default
+branch:
+
+```bash
+rw pr create                       # push the branch, open a PR from the last commit
+rw pr create -t "Title" -b "Body" --draft
+rw pr status                       # checks, reviews, mergeability
+rw pr status --json
+rw pr merge                        # squash, delete the branch, return to the base
+rw pr merge --wait                 # wait for running checks first
+rw pr merge --merge              # or --rebase, --keep-branch
+```
+
+`create` refuses on the default branch or with uncommitted changes, and reuses
+an existing PR instead of opening a duplicate. `merge` refuses drafts,
+conflicts, failed checks, and pending checks unless `--wait` is passed. After a
+merge it switches back to the default branch and fast-forwards. Both commands
+support `--dry-run`.
 
 ## Publishing
 
