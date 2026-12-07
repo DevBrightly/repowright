@@ -9,6 +9,9 @@ All notable changes to RepoWright are documented here. The project follows
 
 - `rw undo` takes back the last local save before it was sent, keeping the
   changes in place.
+- `install.sh` and `install.ps1` install RepoWright with uv on macOS, Linux,
+  and Windows, adding uv when needed. Both support `--dry-run` and installing a
+  pinned version or a local checkout.
 - `rw` with no arguments now opens a guided start screen: your projects, a
   short list of everyday actions, and a plain-language path in.
 - `rw help all` lists every command. `rw help COMMAND` shows one command's help.

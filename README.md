@@ -59,18 +59,35 @@ off its name.
 
 ## Install
 
-RepoWright currently installs from source:
+macOS and Linux:
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/DevBrightly/repowright/main/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/DevBrightly/repowright/main/install.ps1 | iex
+```
+
+The installer adds `uv` when it is missing, then installs RepoWright in an
+isolated environment with `uv tool install`. You do not need to manage Python
+yourself.
+
+Already have `uv` or `pipx`? These work after the first PyPI release:
+
+```bash
+uv tool install repowright
+pipx install repowright
+```
+
+From a source checkout:
 
 ```bash
 git clone https://github.com/DevBrightly/repowright.git
 cd repowright
 uv tool install .
-```
-
-or:
-
-```bash
-pipx install .
 ```
 
 The package installs all of these commands:
@@ -82,7 +99,8 @@ projects
 project
 ```
 
-Use `rw` everywhere in the documentation.
+Use `rw` everywhere in the documentation. After installing, run `rw doctor` to
+check Git, the GitHub CLI, your config, and your project roots.
 
 ## Quick start
 
