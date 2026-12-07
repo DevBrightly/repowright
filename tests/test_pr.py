@@ -170,7 +170,7 @@ class PullRequestTests(unittest.TestCase):
 
     def test_create_refuses_a_dirty_working_tree(self) -> None:
         (self.project_path / "unfinished.txt").write_text("draft\n")
-        with self.assertRaisesRegex(RepowrightError, "working tree has changes"):
+        with self.assertRaisesRegex(RepowrightError, "unsaved changes"):
             create_pr(self.project, yes=True)
         self.assert_no_call("pr", "create")
 

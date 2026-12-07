@@ -136,10 +136,10 @@ def _verify(
     commands: list[list[str]],
     project: Project,
     *,
-    failure_message: str = "Verification failed. Nothing was staged, committed, or pushed.",
+    failure_message: str = "A check failed. Nothing was saved or sent.",
 ) -> None:
     for command in commands:
-        print(f"Verification: {_display_command(command)}")
+        print(f"Running check: {_display_command(command)}")
         result = run_live(command, cwd=project.path)
         if result.returncode != 0:
             raise RepowrightError(failure_message)
@@ -149,7 +149,7 @@ def run_verification(
     project: Project,
     config: Config,
     *,
-    failure_message: str = "Verification failed.",
+    failure_message: str = "A check failed.",
 ) -> list[list[str]]:
     commands = verification_commands(project, config)
     if commands:
@@ -159,13 +159,16 @@ def run_verification(
 
 def check_project(project: Project, config: Config) -> None:
     if not config.verification_enabled:
-        print("Verification is disabled in the configuration.")
+        print("Checks are turned off in your RepoWright config.")
         return
     commands = run_verification(project, config)
     if not commands:
-        print("No verification command detected or configured.")
+        print(
+            "No checks found for this project. Add them under [verification] "
+            "or create scripts/check.sh."
+        )
         return
-    print("Verification passed.")
+    print("All checks passed.")
 
 
 def _index_backup(project: Project) -> Path | None:
@@ -236,7 +239,7 @@ def _print_preview(
     print(f"{project.title} · {project_summary.branch}")
     status_lines = _status_lines(project) if project_summary.changed else []
     if status_lines:
-        print(f"{len(status_lines)} changed file(s)")
+        print(f"{len(status_lines)} unsaved change(s)")
         for line in status_lines[:20]:
             print(f"  {line}")
         if len(status_lines) > 20:
@@ -246,15 +249,15 @@ def _print_preview(
             print("\n" + diff_stat)
         print()
     else:
-        print("Working tree: clean")
+        print("No unsaved changes.")
     if message:
-        print(f"Commit: {message}")
+        print(f"Save as: {message}")
     if stage_label:
-        print(f"Stage: {stage_label}")
+        print(f"Only: {stage_label}")
     if verify_commands:
-        print("Verification: " + ", ".join(_display_command(item) for item in verify_commands))
+        print("Checks: " + ", ".join(_display_command(item) for item in verify_commands))
     if will_push:
-        print(f"Push: {project_summary.branch} → {project_summary.remote}")
+        print(f"Send: {project_summary.branch} → {project_summary.remote}")
     print()
 
 
@@ -315,17 +318,19 @@ def save_project(
     project_summary = summary(project)
     if not project_summary.is_git:
         raise RepowrightError(
-            f"{project.title} is not a Git repository. Use `rw publish` when it is ready."
+            f"{project.title} isn't a Git project yet. Run `rw publish` to put it on GitHub."
         )
     if patch and not is_interactive():
         raise RepowrightError("--patch requires an interactive terminal.")
     if not project_summary.changed:
-        print(f"{project.title} is clean; nothing to save.")
+        print(f"{project.title} has no unsaved changes.")
         return
     if not message and not dry_run:
-        message = prompt_text("Commit message")
+        message = prompt_text("What did you change?")
     if not message:
-        raise RepowrightError("A commit message is required. Use -m/--message.")
+        raise RepowrightError(
+            'Tell RepoWright what you changed: rw save -m "short description"'
+        )
     verify_commands = verification_commands(project, config) if verify else []
     _print_preview(
         project,
@@ -337,28 +342,32 @@ def save_project(
     )
     if dry_run:
         return
-    if not yes and not confirm("Save this commit locally?", default=False):
+    if not yes and not confirm("Save these changes on this computer?", default=False):
         raise RepowrightError("Cancelled before saving.")
     _prepare_commit(project, config, message, verify, paths=paths, patch=patch)
-    print("Saved locally. Nothing was pushed.")
+    print("Saved on this computer. Nothing was sent.")
 
 
 def _push(project: Project, project_summary: GitSummary, *, yes: bool) -> None:
     if not project_summary.remote:
-        raise RepowrightError("No origin is configured. Use `rw publish` first.")
+        raise RepowrightError(
+            "This project isn't connected to GitHub yet. Run `rw publish` to create a repo."
+        )
     if project_summary.branch == "detached":
-        raise RepowrightError("Cannot push from a detached HEAD.")
+        raise RepowrightError(
+            "This project isn't on a branch. Open it and switch to a branch before sending."
+        )
     if not yes and not confirm(
-        f"Push {project_summary.branch} to origin?",
+        f"Send {project_summary.branch} to GitHub?",
         default=False,
     ):
-        raise RepowrightError("Cancelled before push.")
+        raise RepowrightError("Cancelled before sending.")
     command = ["git", "push"]
     if not project_summary.has_upstream:
         command = ["git", "push", "-u", "origin", project_summary.branch]
     result = run_live(command, cwd=project.path)
     if result.returncode != 0:
-        raise RepowrightError("Push failed. Any new commit remains safely on this machine.")
+        raise RepowrightError("Sending failed. Your save is still safe on this computer.")
 
 
 def push_project(
@@ -368,21 +377,22 @@ def push_project(
 ) -> None:
     project_summary = summary(project)
     if not project_summary.is_git:
-        raise RepowrightError(f"{project.title} is not a Git repository.")
+        raise RepowrightError(
+            f"{project.title} isn't a Git project yet. Run `rw publish` to put it on GitHub."
+        )
     if not project_summary.has_head:
-        raise RepowrightError("There is no commit to push yet.")
+        raise RepowrightError("There's nothing saved to send yet. Run `rw save` first.")
     if project_summary.has_upstream and project_summary.ahead == 0:
-        print(f"{project.title} has no local commits waiting to push.")
+        print(f"{project.title} has nothing new to send.")
         if project_summary.changed:
-            print(f"{project_summary.changed} uncommitted change(s) were not included.")
+            print(f"{project_summary.changed} unsaved change(s) were not included.")
         return
     if project_summary.changed:
         print(
-            f"Warning: {project_summary.changed} working-tree change(s) "
-            "will not be included in this push."
+            f"{project_summary.changed} unsaved change(s) are not part of this send."
         )
     _push(project, project_summary, yes=yes)
-    print(f"Pushed {project_summary.branch}.")
+    print(f"Sent {project_summary.branch} to GitHub.")
 
 
 def ship_project(
@@ -399,10 +409,12 @@ def ship_project(
     project_summary = summary(project)
     if not project_summary.is_git:
         raise RepowrightError(
-            f"{project.title} is not a Git repository. Use `rw publish` when it is ready."
+            f"{project.title} isn't a Git project yet. Run `rw publish` to put it on GitHub."
         )
     if not project_summary.remote:
-        raise RepowrightError("No origin is configured. Use `rw publish` first.")
+        raise RepowrightError(
+            "This project isn't connected to GitHub yet. Run `rw publish` to create a repo."
+        )
     if patch and not is_interactive():
         raise RepowrightError("--patch requires an interactive terminal.")
     needs_push = not project_summary.has_upstream or project_summary.ahead > 0
@@ -410,7 +422,7 @@ def ship_project(
         print(f"{project.title} is already shipped. Nothing to do.")
         return
     if project_summary.changed and not message and not dry_run:
-        message = prompt_text("Commit message")
+        message = prompt_text("What did you change?")
     if project_summary.changed and not message:
         message = "(commit message required)"
     verify_commands = (
@@ -427,9 +439,9 @@ def ship_project(
         stage_label=_stage_label(paths, patch) if project_summary.changed else None,
     )
     if dry_run:
-        print("Dry run: no files were staged, no commit was created, and nothing was pushed.")
+        print("Dry run: nothing was saved or sent.")
         return
-    if not yes and not confirm("Ship this project?", default=False):
+    if not yes and not confirm("Save these changes and send them to GitHub?", default=False):
         raise RepowrightError("Cancelled before shipping.")
 
     if project_summary.changed:
@@ -438,3 +450,37 @@ def ship_project(
     refreshed = summary(project)
     _push(project, refreshed, yes=True)
     print(f"Shipped {project.title}.")
+
+
+def undo_last_commit(project: Project, *, yes: bool = False) -> None:
+    project_summary = summary(project)
+    if not project_summary.is_git:
+        raise RepowrightError(
+            f"{project.title} isn't a Git project yet. Run `rw publish` to put it on GitHub."
+        )
+    if not project_summary.has_head:
+        raise RepowrightError("There's nothing to undo yet.")
+    if project_summary.has_upstream:
+        sent = run(
+            ["git", "merge-base", "--is-ancestor", "HEAD", "@{upstream}"],
+            cwd=project.path,
+        )
+        if sent.returncode == 0:
+            raise RepowrightError(
+                "This save was already sent to GitHub. Undo only works before you ship."
+            )
+    parent = run(["git", "rev-parse", "--verify", "HEAD^"], cwd=project.path)
+    if parent.returncode != 0:
+        raise RepowrightError(
+            "This is the first save in the project. There's nothing before it to undo."
+        )
+    subject = run(["git", "log", "-1", "--pretty=%s"], cwd=project.path).stdout.strip()
+    if not yes and not confirm(
+        f"Undo the last save ({subject!r})? Your changes will stay here.",
+        default=False,
+    ):
+        raise RepowrightError("Cancelled before undoing the last save.")
+    result = run(["git", "reset", "--soft", "HEAD^"], cwd=project.path)
+    if result.returncode != 0:
+        raise RepowrightError(result.stderr.strip() or "Could not undo the last save.")
+    print(f"Undid the last save ({subject!r}). Your changes are still here.")

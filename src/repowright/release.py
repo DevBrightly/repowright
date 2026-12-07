@@ -189,7 +189,7 @@ def release_project(
         raise RepowrightError(f"{project.title} is not a Git repository.")
     if project_summary.changed:
         raise RepowrightError(
-            "The working tree has changes. Save or discard them before releasing."
+            "There are unsaved changes. Save or discard them before releasing."
         )
 
     paths = _version_paths(project, config)
@@ -242,9 +242,9 @@ def release_project(
             f"  {_relative_to_project(changelog_path, project)}: add {heading}"
         )
     if verify_commands:
-        print("Verification: " + ", ".join(shlex.join(item) for item in verify_commands))
+        print("Checks: " + ", ".join(shlex.join(item) for item in verify_commands))
     else:
-        print("Verification: none")
+        print("Checks: none")
     print(f"Commit: chore: release {tag}")
     print(f"Tag: {tag}")
     print(f"Push: {'yes' if push else 'no'}")
@@ -260,7 +260,7 @@ def release_project(
         run_verification(
             project,
             config,
-            failure_message="Verification failed. No release files were changed.",
+            failure_message="A check failed. Nothing was released.",
         )
 
     originals = {path: path.read_text() for path in paths}

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import io
 import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
 
-from repowright.cli import build_parser
+from repowright.cli import build_parser, interactive
 
 
 class ParserTests(unittest.TestCase):
@@ -67,6 +70,33 @@ class ParserTests(unittest.TestCase):
         self.assertTrue(rebase.rebase)
         merge = build_parser().parse_args(["pr", "merge", "demo", "--merge"])
         self.assertTrue(merge.merge_commit)
+
+    def test_everyday_help_hides_advanced_commands(self) -> None:
+        help_text = build_parser().format_help()
+        self.assertIn("save", help_text)
+        self.assertIn("ship", help_text)
+        self.assertIn("undo", help_text)
+        self.assertNotIn("release", help_text)
+        self.assertNotIn("publish", help_text)
+        self.assertNotIn("completion", help_text)
+
+    def test_help_command_parses_topics(self) -> None:
+        args = build_parser().parse_args(["help", "release"])
+        self.assertEqual(args.topics, ["release"])
+        self.assertEqual(build_parser().parse_args(["help"]).topics, [])
+
+    def test_undo_parses_a_project(self) -> None:
+        args = build_parser().parse_args(["undo", "demo", "--yes"])
+        self.assertEqual(args.name, "demo")
+        self.assertTrue(args.yes)
+
+    def test_without_a_terminal_rw_prints_the_start_guide(self) -> None:
+        output = io.StringIO()
+        with patch("repowright.cli.is_interactive", return_value=False):
+            with redirect_stdout(output):
+                interactive()
+        self.assertIn("Start here", output.getvalue())
+        self.assertIn("rw ship", output.getvalue())
 
 
 if __name__ == "__main__":

@@ -103,23 +103,22 @@ class _ListRow:
 
 def _worktree(summary: GitSummary) -> tuple[str, str]:
     if not summary.is_git:
-        return "○ no Git", RED
+        return "○ no repo", RED
     if summary.changed:
-        return f"● {summary.changed} dirty", YELLOW
+        return f"● {summary.changed} unsaved", YELLOW
     return "✓ clean", GREEN
 
 
 def _sync(summary: GitSummary) -> str:
     if not summary.is_git:
         return "—"
-    parts: list[str] = []
+    if summary.ahead and summary.behind:
+        return f"{summary.ahead} out · {summary.behind} in"
     if summary.ahead:
-        parts.append(f"↑{summary.ahead}")
+        return f"{summary.ahead} to send"
     if summary.behind:
-        parts.append(f"↓{summary.behind}")
-    if parts:
-        return " ".join(parts)
-    return "—" if summary.has_upstream else "local"
+        return f"{summary.behind} to get"
+    return "—" if summary.has_upstream else "local only"
 
 
 def render_summary(rows: list[_ListRow], *, color: bool) -> str:
@@ -130,15 +129,15 @@ def render_summary(rows: list[_ListRow], *, color: bool) -> str:
     no_git = sum(not row.summary.is_git for row in rows)
     parts = [f"{len(rows)} project{'s' if len(rows) != 1 else ''}"]
     if dirty:
-        parts.append(paint(f"{dirty} dirty", YELLOW, enabled=color))
+        parts.append(paint(f"{dirty} with unsaved changes", YELLOW, enabled=color))
     if ahead:
-        parts.append(paint(f"{ahead} unpushed", CYAN, enabled=color))
+        parts.append(paint(f"{ahead} ready to send", CYAN, enabled=color))
     if behind:
-        parts.append(paint(f"{behind} behind", CYAN, enabled=color))
+        parts.append(paint(f"{behind} with updates to get", CYAN, enabled=color))
     if local:
-        parts.append(f"{local} local-only")
+        parts.append(f"{local} not on GitHub")
     if no_git:
-        parts.append(paint(f"{no_git} no Git", RED, enabled=color))
+        parts.append(paint(f"{no_git} not a repo", RED, enabled=color))
     return " · ".join(parts)
 
 
@@ -163,24 +162,25 @@ def render_project_list(
         )
     rows = [_ListRow(project, summaries[project.path]) for project in projects]
     if terminal_columns >= 112:
-        project_cap, branch_cap, state_width, sync_width = 30, 24, 14, 7
+        project_cap, branch_cap, state_width, sync_width = 30, 24, 14, 14
     elif terminal_columns >= 90:
-        project_cap, branch_cap, state_width, sync_width = 27, 21, 14, 7
+        project_cap, branch_cap, state_width, sync_width = 27, 21, 14, 14
     else:
-        project_cap, branch_cap, state_width, sync_width = 24, 18, 13, 6
+        project_cap, branch_cap, state_width, sync_width = 24, 18, 13, 13
     project_width = min(project_cap, max(7, max(len(row.project.name) for row in rows)))
     branch_width = min(branch_cap, max(6, max(len(row.summary.branch) for row in rows)))
     gap = "   "
     show_path_column = show_paths or terminal_columns >= 112
     fixed_width = project_width + branch_width + state_width + sync_width + len(gap) * 4
-    path_width = max(20, terminal_columns - fixed_width)
+    path_width = terminal_columns - fixed_width
     if path_width < 18 and not show_paths:
         show_path_column = False
+    path_width = max(20, path_width)
 
     headers = [
         _cell("PROJECT", project_width, color=BOLD + CYAN, enabled=color),
         _cell("BRANCH", branch_width, color=BOLD + CYAN, enabled=color),
-        _cell("WORKTREE", state_width, color=BOLD + CYAN, enabled=color),
+        _cell("CHANGES", state_width, color=BOLD + CYAN, enabled=color),
         _cell("SYNC", sync_width, color=BOLD + CYAN, enabled=color),
     ]
     if show_path_column:
@@ -190,7 +190,7 @@ def render_project_list(
     for row in rows:
         worktree, worktree_color = _worktree(row.summary)
         sync = _sync(row.summary)
-        sync_color = YELLOW if sync == "local" else CYAN
+        sync_color = YELLOW if sync == "local only" else CYAN
         cells = [
             _cell(row.project.name, project_width, color=BOLD, enabled=color),
             _cell(row.summary.branch, branch_width, color=DIM, enabled=color),

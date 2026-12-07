@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from repowright.config import Config
-from repowright.gitops import save_project, ship_project, summary
+from repowright.gitops import save_project, ship_project, summary, undo_last_commit
 from repowright.models import RepowrightError
 
 
@@ -68,7 +68,9 @@ class GitShipTests(unittest.TestCase):
                 message="One gate",
                 verify=False,
             )
-        confirm.assert_called_once_with("Ship this project?", default=False)
+        confirm.assert_called_once_with(
+            "Save these changes and send them to GitHub?", default=False
+        )
 
     def test_cancelled_ship_does_not_stage_or_commit(self) -> None:
         (self.project / "README.md").write_text("# Test\nNot shipped\n")
@@ -118,6 +120,30 @@ class GitShipTests(unittest.TestCase):
         self.assertEqual(committed, ["README.md"])
         status = git(self.project, "status", "--short").stdout
         self.assertIn("?? other.txt", status)
+
+    def test_undo_keeps_changes_staged(self) -> None:
+        (self.project / "README.md").write_text("# Test\nUndo me\n")
+        git(self.project, "add", "README.md")
+        git(self.project, "commit", "-m", "Temporary save")
+        undo_last_commit(self.repowright_project, yes=True)
+        head = git(self.project, "log", "-1", "--pretty=%s").stdout.strip()
+        staged = git(self.project, "diff", "--cached", "--name-only").stdout.splitlines()
+        self.assertEqual(head, "Initial commit")
+        self.assertEqual(staged, ["README.md"])
+
+    def test_undo_refuses_a_save_that_was_already_sent(self) -> None:
+        (self.project / "README.md").write_text("# Test\nAlready sent\n")
+        git(self.project, "add", "README.md")
+        git(self.project, "commit", "-m", "Sent save")
+        git(self.project, "push")
+        with self.assertRaisesRegex(RepowrightError, "already sent"):
+            undo_last_commit(self.repowright_project, yes=True)
+
+    def test_undo_refuses_the_first_save(self) -> None:
+        git(self.project, "branch", "--unset-upstream")
+        with self.assertRaisesRegex(RepowrightError, "first save"):
+            undo_last_commit(self.repowright_project, yes=True)
+
 
 if __name__ == "__main__":
     unittest.main()

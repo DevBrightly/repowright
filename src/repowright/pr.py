@@ -138,7 +138,7 @@ def create_pr(
     _refuse_default_branch(project_summary, base)
     if project_summary.changed:
         raise RepowrightError(
-            "The working tree has changes. Save or ship them before opening a pull request."
+            "There are unsaved changes. Save or ship them before opening a pull request."
         )
 
     existing = _view(project, gh)
@@ -305,7 +305,7 @@ def merge_pr(
     _refuse_default_branch(project_summary, base)
     if project_summary.changed:
         raise RepowrightError(
-            "The working tree has changes. Save or discard them before merging."
+            "There are unsaved changes. Save or discard them before merging."
         )
 
     data = _poll_checks(project, gh, wait=wait, timeout=timeout)

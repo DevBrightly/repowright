@@ -115,7 +115,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_release_refuses_a_dirty_working_tree(self) -> None:
         (self.project_path / "notes.txt").write_text("unfinished\n")
-        with self.assertRaisesRegex(RepowrightError, "working tree has changes"):
+        with self.assertRaisesRegex(RepowrightError, "unsaved changes"):
             release_project(self.project, self.config, "patch", yes=True, verify=False)
 
     def test_release_refuses_an_existing_tag(self) -> None:

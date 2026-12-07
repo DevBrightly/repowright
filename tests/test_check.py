@@ -31,7 +31,7 @@ class CheckTests(unittest.TestCase):
                 roots=(),
                 verification_commands=('python -c "import sys; sys.exit(3)"',),
             )
-            with self.assertRaisesRegex(RepowrightError, "Verification failed"):
+            with self.assertRaisesRegex(RepowrightError, "A check failed"):
                 check_project(self._project(root), config)
 
     def test_missing_verification_is_informational(self) -> None:

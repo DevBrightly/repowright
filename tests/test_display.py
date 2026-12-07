@@ -61,13 +61,13 @@ class DisplayTests(unittest.TestCase):
             columns=130,
         )
         self.assertIn("✓ clean", output)
-        self.assertIn("● 4 dirty", output)
-        self.assertIn("↑2 ↓1", output)
-        self.assertIn("local", output)
+        self.assertIn("● 4 unsaved", output)
+        self.assertIn("2 out · 1 in", output)
+        self.assertIn("local only", output)
         self.assertIn("PATH", output)
         self.assertIn("~/Projects/devbrightly/campaign", output)
         self.assertIn("3 projects", output)
-        self.assertIn("2 dirty", output)
+        self.assertIn("2 with unsaved changes", output)
 
     def test_narrow_output_omits_path_column(self) -> None:
         output = render_project_list(

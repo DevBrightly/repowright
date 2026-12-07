@@ -11,7 +11,7 @@ from one small CLI.
 $ rw ship campaign -m "fix task filters"
 
 notties-campaign · feat/admin-task-manager
-4 changed file(s)
+4 unsaved change(s)
   M src/app/tasks/page.tsx
   M src/components/task-list.tsx
   A src/lib/filters.ts
@@ -19,15 +19,32 @@ notties-campaign · feat/admin-task-manager
 
  4 files changed, 82 insertions(+), 17 deletions(-)
 
-Commit: fix task filters
-Verification: pnpm test
-Push: feat/admin-task-manager → git@github.com:DevBrightly/notties-campaign.git
+Save as: fix task filters
+Checks: pnpm test
+Send: feat/admin-task-manager → git@github.com:DevBrightly/notties-campaign.git
 
-Ship this project? [y/N]
+Save these changes and send them to GitHub? [y/N]
 ```
 
 One review screen. One normal confirmation. No path hunting and no sequence of Git
 commands.
+
+## Start here
+
+You only need six commands to use RepoWright every day:
+
+```bash
+rw                       # see your projects and choose what to do
+rw open                  # open a project
+rw check                 # run its checks
+rw save -m "what changed"  # save your work on this computer
+rw ship -m "what changed"  # save your work and send it to GitHub
+rw undo                  # take back the last save, before it was sent
+```
+
+Run `rw` with no arguments for a guided start. The default help shows these
+commands; `rw help all` lists everything else. Work inside a project and leave
+off its name.
 
 ## Why RepoWright
 
@@ -76,6 +93,8 @@ rw init
 rw doctor
 ```
 
+Then run `rw` on its own to see your projects and choose an action.
+
 The default project root is `~/Projects`. Edit
 `~/.config/repowright/config.toml` if your projects live elsewhere.
 
@@ -87,17 +106,18 @@ rw status campaign
 ```
 
 `rw list` is terminal-aware. It uses the available width, shows paths when there
-is room, and summarizes dirty, unpushed, local-only, and non-Git projects:
+is room, and summarizes unsaved changes, work ready to send, work to get from
+GitHub, projects that are local only, and projects that are not repos:
 
 ```text
 RepoWright · 3 projects
 
-PROJECT              BRANCH                     WORKTREE       SYNC    PATH
-atlas-ui             main                       ● 11 dirty     —       ~/Projects/atlas-ui
-notties-campaign     feat/admin-task-manager    ✓ clean        ↑2      ~/Projects/notties-campaign
-brightug             —                          ○ no Git       —       ~/Projects/brightug
+PROJECT            BRANCH                  CHANGES          SYNC
+atlas-ui           main                    ✓ clean          —
+notties-campaign   feat/admin-task-manager ● 11 unsaved     2 to send
+brightug           main                    ✓ clean          local only
 
-3 projects · 1 dirty · 1 unpushed · 1 no Git
+3 projects · 1 with unsaved changes · 1 ready to send · 1 not on GitHub
 ```
 
 Use `--paths` to force paths on a narrow terminal or `--no-color` to disable

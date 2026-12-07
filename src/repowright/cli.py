@@ -28,6 +28,7 @@ from repowright.gitops import (
     save_project,
     ship_project,
     summary,
+    undo_last_commit,
 )
 from repowright.models import Project, RepowrightError
 from repowright.platform import open_editor, open_git_gui, open_terminal
@@ -55,8 +56,10 @@ COMMANDS = (
     "save",
     "push",
     "ship",
+    "undo",
     "publish",
     "brief",
+    "help",
     "completion",
     "shell-init",
 )
@@ -111,19 +114,24 @@ def _print_status(project: Project) -> None:
     project_summary = summary(project)
     print(f"Project: {project.title}")
     print(f"Path: {project.path}")
-    print(f"Type: {project.kind}")
-    print(f"Git: {'yes' if project_summary.is_git else 'no'}")
-    if project_summary.is_git:
-        print(f"Branch: {project_summary.branch}")
-        print(f"Changed files: {project_summary.changed}")
-        print(f"Ahead/behind: {project_summary.ahead}/{project_summary.behind}")
-        print(f"Origin: {project_summary.remote or 'not configured'}")
-        porcelain = run(
-            ["git", "status", "--short", "--branch"],
-            cwd=project.path,
-        ).stdout.rstrip()
-        if porcelain:
-            print("\n" + porcelain)
+    if not project_summary.is_git:
+        print("GitHub: not connected")
+        print("\nRun `rw publish` to put this project on GitHub.")
+        return
+    print(f"Branch: {project_summary.branch}")
+    if project_summary.changed:
+        print(f"Unsaved changes: {project_summary.changed}")
+    else:
+        print("Unsaved changes: none")
+    print(f"Commits to send: {project_summary.ahead}")
+    print(f"Commits to get: {project_summary.behind}")
+    print(f"GitHub: {project_summary.remote or 'not connected'}")
+    porcelain = run(
+        ["git", "status", "--short"],
+        cwd=project.path,
+    ).stdout.rstrip()
+    if porcelain:
+        print("\n" + porcelain)
 
 
 def command_status(args: argparse.Namespace) -> None:
@@ -339,6 +347,10 @@ def command_push(args: argparse.Namespace) -> None:
     push_project(_selected(args, _config(args)), yes=args.yes)
 
 
+def command_undo(args: argparse.Namespace) -> None:
+    undo_last_commit(_selected(args, _config(args)), yes=args.yes)
+
+
 def command_ship(args: argparse.Namespace) -> None:
     config = _config(args)
     ship_project(
@@ -469,7 +481,7 @@ _rw_complete() {{
     COMPREPLY=( $(compgen -W "{command_words}" -- "$cur") )
     return
   fi
-  project_commands="status path open terminal git docs check release pr save push ship publish brief"
+  project_commands="status path open terminal git docs check release pr save push ship undo publish brief"
   if [[ " $project_commands " == *" ${{COMP_WORDS[1]}} "* ]]; then
     COMPREPLY=( $(compgen -W "$(command rw list --names 2>/dev/null)" -- "$cur") )
   fi
@@ -487,7 +499,7 @@ _rw() {{
     return
   fi
   case $words[2] in
-    status|path|open|terminal|git|docs|check|release|pr|save|push|ship|publish|brief)
+    status|path|open|terminal|git|docs|check|release|pr|save|push|ship|undo|publish|brief)
       projects=(${{(f)"$(command rw list --names 2>/dev/null)"}})
       _describe 'project' projects
       ;;
@@ -501,7 +513,7 @@ complete -c rw -f
 for cmd in {command_words}
     complete -c rw -n "__fish_use_subcommand" -a $cmd
 end
-complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs check release pr save push ship publish brief" -a "(command rw list --names 2>/dev/null)"
+complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs check release pr save push ship undo publish brief" -a "(command rw list --names 2>/dev/null)"
 """
     raise RepowrightError("Supported shells: bash, zsh, fish.")
 
@@ -516,37 +528,127 @@ def command_shell_init(args: argparse.Namespace) -> None:
     print(_shell_init(shell))
 
 
+def _start_guide() -> None:
+    print("RepoWright · project work without Git commands")
+    print()
+    print("Start here:")
+    print("  rw list                 see your projects")
+    print("  rw open                 open a project")
+    print("  rw check                run a project's checks")
+    print('  rw save -m "..."        save your changes')
+    print('  rw ship -m "..."        save and send your changes')
+    print("  rw undo                 take back your last save")
+    print()
+    print("Work inside a project and leave off its name.")
+    print("Run `rw help all` for every command, or `rw help <command>` for details.")
+
+
+def _all_commands_help() -> str:
+    return """RepoWright commands
+
+Everyday
+  rw list                 see your projects and what needs attention
+  rw status [project]     show one project in detail
+  rw open [project]       open a project in your editor
+  rw check [project]      run a project's checks
+  rw save [project]       save your changes on this computer
+  rw ship [project]       save your changes and send them to GitHub
+  rw undo [project]       take back the last save before it was sent
+
+Setup
+  rw init                 create a starter config
+  rw doctor               check your config, tools, and roots
+  rw help [all|command]   show help
+
+More
+  rw path [project]       print a project path
+  rw current              print the current project path
+  rw terminal [project]   open a terminal in a project
+  rw git [project]        open the configured Git UI
+  rw docs [project]       open project documentation
+  rw push [project]       send already-saved changes
+  rw release [project]    bump versions, update the changelog, and tag
+  rw pr create|status|merge
+                          create, inspect, and merge pull requests
+  rw publish [project]    create and connect a GitHub repository
+  rw brief                manage optional private build briefs
+  rw completion SHELL     print shell completion
+  rw shell-init SHELL     print shell integration, including `rw cd`"""
+
+
+def command_help(args: argparse.Namespace) -> None:
+    if args.topics == ["all"]:
+        print(_all_commands_help())
+        return
+    if args.topics:
+        build_parser().parse_args([*args.topics, "--help"])
+        return
+    build_parser().print_help()
+
+
 def interactive() -> None:
+    if not is_interactive():
+        _start_guide()
+        return
     config = load_config(None)
-    project = choose_project(config)
-    actions = ("status", "open", "terminal", "git", "docs", "ship")
-    action = choose("Action", actions)
+    if not config.path.is_file():
+        print("Welcome to RepoWright.")
+        print()
+        print("No config yet. Run `rw init` to find your projects, then `rw doctor`.")
+        return
+    projects = discover(config)
+    if not projects:
+        roots = ", ".join(str(root) for root in config.roots) or "(none)"
+        print(f"No projects found in {roots}.")
+        print(f"Add folders under [discovery] roots in {config.path}.")
+        return
+
+    color = supports_color()
+    summaries = {project.path: summary(project) for project in projects}
+    print(paint(f"RepoWright · {len(projects)} projects", BOLD + CYAN, enabled=color))
+    print()
+    print(render_project_list(projects, summaries, color=color))
+    print()
+
+    actions = (
+        "Open a project",
+        "Run checks",
+        "Save my changes",
+        "Ship my changes",
+        "See all commands",
+    )
+    action = choose("What do you want to do?", actions)
     if not action:
-        raise RepowrightError("No action selected.")
-    if action == "status":
-        _print_status(project)
-    elif action == "open":
+        return
+    if action == "See all commands":
+        print(_all_commands_help())
+        return
+
+    project = choose_project(config)
+    if action == "Open a project":
         open_editor(project, config)
-    elif action == "terminal":
-        open_terminal(project, config)
-    elif action == "git":
-        open_git_gui(project, config)
-    elif action == "docs":
-        open_project_docs(project, config)
-    elif action == "ship":
-        message = prompt_text("Commit message") if summary(project).changed else None
-        ship_project(project, config, message=message)
+        print(f"Opened {project.path}")
+    elif action == "Run checks":
+        check_project(project, config)
+    elif action == "Save my changes":
+        save_project(project, config, message=None)
+    elif action == "Ship my changes":
+        ship_project(project, config, message=None)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rw",
-        description="Find, open, ship, and publish local projects from anywhere.",
+        description="Work on your projects without memorizing Git commands.",
         epilog=(
-            "Examples:\n"
-            "  rw ship campaign -m \"fix task filters\"\n"
-            "  rw publish campaign --private --push\n"
-            "  eval \"$(rw shell-init zsh)\""
+            "Start here:\n"
+            "  rw list                 see your projects\n"
+            "  rw open                 open a project\n"
+            "  rw check                run a project's checks\n"
+            '  rw save -m "..."        save your changes\n'
+            '  rw ship -m "..."        save and send your changes\n'
+            "  rw undo                 take back your last save\n"
+            "\nRun `rw help all` for every command."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -554,49 +656,60 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="Path to config.toml")
     sub = parser.add_subparsers(dest="command")
 
-    list_parser = sub.add_parser("list", aliases=["ls"], help="list discovered projects")
+    list_parser = sub.add_parser(
+        "list",
+        aliases=["ls"],
+        help="see your projects and what needs attention",
+    )
     list_parser.add_argument("--json", action="store_true")
     list_parser.add_argument("--names", action="store_true", help="print project names only")
     list_parser.add_argument("--paths", action="store_true", help="always show project paths")
     list_parser.add_argument("--no-color", action="store_true")
     list_parser.set_defaults(func=command_list)
 
-    status = sub.add_parser("status", help="show one project or all projects")
+    status = sub.add_parser("status", help="show one project in detail")
     status.add_argument("name", nargs="?")
     status.add_argument("--paths", action="store_true", help="always show project paths")
     status.add_argument("--no-color", action="store_true")
     status.set_defaults(func=command_status)
 
-    path = sub.add_parser("path", help="print a project path")
+    path = sub.add_parser("path", help=argparse.SUPPRESS)
     path.add_argument("name", nargs="?")
     path.set_defaults(func=command_path)
 
-    current = sub.add_parser("current", help="print the current project path")
+    current = sub.add_parser("current", help=argparse.SUPPRESS)
     current.add_argument("--json", action="store_true")
     current.set_defaults(func=command_current)
 
-    for name, help_text, function, add_name in (
-        ("open", "open a project in the configured editor", command_open, True),
-        ("terminal", "open a terminal in a project", command_terminal, True),
-        ("git", "open the configured Git GUI in a project", command_git, True),
-        ("docs", "open a project's docs", command_docs, True),
-        ("doctor", "inspect configuration and authentication", command_doctor, True),
+    for name, help_text, function, add_name, visible in (
+        ("open", "open a project in your editor", command_open, True, True),
+        ("terminal", "open a terminal in a project", command_terminal, True, False),
+        ("git", "open the configured Git UI in a project", command_git, True, False),
+        ("docs", "open a project's docs", command_docs, True, False),
+        ("doctor", "check your setup and tools", command_doctor, True, True),
     ):
-        command = sub.add_parser(name, help=help_text)
+        command = sub.add_parser(
+            name,
+            help=help_text if visible else argparse.SUPPRESS,
+        )
         command.add_argument("name", nargs="?" if add_name else None)
         command.set_defaults(func=function)
 
-    init = sub.add_parser("init", help="create a starter config file")
+    init = sub.add_parser("init", help="set up RepoWright")
     init.add_argument("--force", action="store_true")
     init.set_defaults(func=command_init)
 
-    check = sub.add_parser("check", help="run the project's verification commands")
+    check = sub.add_parser("check", help="run a project's checks")
     check.add_argument("name", nargs="?")
     check.set_defaults(func=command_check)
 
+    help_parser = sub.add_parser("help", help="show help, or every command")
+    help_parser.add_argument("topics", nargs="*", metavar="COMMAND")
+    help_parser.set_defaults(func=command_help)
+
     release = sub.add_parser(
         "release",
-        help="bump versions, update the changelog, and tag",
+        help=argparse.SUPPRESS,
         epilog=(
             "Examples:\n"
             "  rw release patch\n"
@@ -619,7 +732,7 @@ def build_parser() -> argparse.ArgumentParser:
     release.add_argument("--dry-run", action="store_true")
     release.set_defaults(func=command_release)
 
-    pr = sub.add_parser("pr", help="create, inspect, and merge pull requests")
+    pr = sub.add_parser("pr", help=argparse.SUPPRESS)
     pr_sub = pr.add_subparsers(dest="pr_command", required=True)
 
     pr_create = pr_sub.add_parser("create", help="push the branch and open a pull request")
@@ -669,12 +782,15 @@ def build_parser() -> argparse.ArgumentParser:
     pr_merge.add_argument("--dry-run", action="store_true")
     pr_merge.set_defaults(func=command_pr_merge)
 
-    for name, help_text, function in (
-        ("save", "preview and create a local commit", command_save),
-        ("push", "push committed changes", command_push),
-        ("ship", "commit and push with one review gate", command_ship),
+    for name, help_text, function, visible in (
+        ("save", "save your changes on this computer", command_save, True),
+        ("push", "send already-saved changes", command_push, False),
+        ("ship", "save your changes and send them to GitHub", command_ship, True),
     ):
-        command = sub.add_parser(name, help=help_text)
+        command = sub.add_parser(
+            name,
+            help=help_text if visible else argparse.SUPPRESS,
+        )
         command.add_argument("name", nargs="?")
         command.add_argument("--yes", action="store_true", help="skip confirmation")
         if name != "push":
@@ -695,7 +811,12 @@ def build_parser() -> argparse.ArgumentParser:
             )
         command.set_defaults(func=function)
 
-    publish = sub.add_parser("publish", help="create and connect a GitHub repository")
+    undo = sub.add_parser("undo", help="take back your last save")
+    undo.add_argument("name", nargs="?", help="project name")
+    undo.add_argument("--yes", action="store_true", help="skip confirmation")
+    undo.set_defaults(func=command_undo)
+
+    publish = sub.add_parser("publish", help=argparse.SUPPRESS)
     publish.add_argument("name", nargs="?")
     publish.add_argument("--owner")
     publish.add_argument("--repo")
@@ -711,7 +832,7 @@ def build_parser() -> argparse.ArgumentParser:
     publish.add_argument("--allow-sensitive", action="store_true")
     publish.set_defaults(func=command_publish)
 
-    brief = sub.add_parser("brief", help="create and manage private build briefs")
+    brief = sub.add_parser("brief", help=argparse.SUPPRESS)
     brief.add_argument("items", nargs="*", metavar="ARG")
     brief.add_argument("--title")
     brief.add_argument("--objective", default="")
@@ -719,13 +840,21 @@ def build_parser() -> argparse.ArgumentParser:
     brief.add_argument("--print-prompt", action="store_true")
     brief.set_defaults(func=command_brief)
 
-    completion = sub.add_parser("completion", help="print shell completion")
+    completion = sub.add_parser("completion", help=argparse.SUPPRESS)
     completion.add_argument("shell", nargs="?", choices=("bash", "zsh", "fish"))
     completion.set_defaults(func=command_completion)
 
-    shell_init = sub.add_parser("shell-init", help="print shell integration")
+    shell_init = sub.add_parser("shell-init", help=argparse.SUPPRESS)
     shell_init.add_argument("shell", nargs="?", choices=("bash", "zsh", "fish"))
     shell_init.set_defaults(func=command_shell_init)
+
+    visible = [
+        action
+        for action in sub._choices_actions
+        if action.help != "==SUPPRESS=="
+    ]
+    sub._choices_actions[:] = visible
+    sub.metavar = "{list,ls,status,open,doctor,init,check,help,save,ship,undo}"
     return parser
 
 

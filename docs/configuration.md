@@ -119,9 +119,9 @@ tag_prefix = "v"
 - `changelog`: changelog updated by `rw release`. Pass `--no-changelog` to skip.
 - `tag_prefix`: prefix for release tags, so `0.2.0` becomes `v0.2.0`.
 
-`rw release` refuses to run with a dirty working tree or an existing tag. It
-runs verification before changing version files, and restores them if the
-commit fails. Release commits and tags stay local unless `--push` is passed.
+`rw release` refuses to run with unsaved changes or an existing tag. It runs
+checks before changing version files, and restores them if the commit fails.
+Release commits and tags stay local unless `--push` is passed.
 
 ## Private docs
 

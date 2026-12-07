@@ -7,6 +7,11 @@ All notable changes to RepoWright are documented here. The project follows
 
 ### Added
 
+- `rw undo` takes back the last local save before it was sent, keeping the
+  changes in place.
+- `rw` with no arguments now opens a guided start screen: your projects, a
+  short list of everyday actions, and a plain-language path in.
+- `rw help all` lists every command. `rw help COMMAND` shows one command's help.
 - `rw check` runs detected or configured verification without staging or
   committing.
 - `rw release` bumps every version file, updates the changelog, runs
@@ -21,6 +26,14 @@ All notable changes to RepoWright are documented here. The project follows
 
 ### Changed
 
+- The default help now shows only everyday commands: `list`, `status`, `open`,
+  `doctor`, `init`, `check`, `help`, `save`, `ship`, and `undo`. Advanced
+  commands still work and are listed by `rw help all`.
+- Output uses plain language: "unsaved changes" instead of "dirty", "send"
+  instead of "push", "save" instead of "commit", and "checks" instead of
+  "verification". Errors end with the next command to run.
+- `rw list` columns and totals now say "CHANGES", "unsaved", "to send", "to get",
+  "local only", and "not a repo".
 - Configuration validates booleans, integers, lists, and text values instead of
   accepting loosely coerced values.
 
