@@ -547,7 +547,7 @@ def _all_commands_help() -> str:
     return """RepoWright commands
 
 Everyday
-  rw list                 see your projects and what needs attention
+  rw list | rw ls         see your projects and what needs attention
   rw status [project]     show one project in detail
   rw open [project]       open a project in your editor
   rw check [project]      run a project's checks
@@ -714,7 +714,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Examples:\n"
             "  rw release patch\n"
             "  rw release minor\n"
-            "  rw release campaign 1.2.0\n"
+            "  rw release recipe 1.2.0\n"
             "  rw release minor --push"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,

@@ -48,24 +48,24 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_ranking_prefers_prefix_over_incidental_substring(self) -> None:
         projects = [
-            Project("brightug", Path("/work/brightug"), "brightug", "git"),
+            Project("harbor", Path("/work/harbor"), "harbor", "git"),
             Project(
                 "yt-music",
-                Path("/work/devbrightly.ytmusic"),
+                Path("/work/devharbor.ytmusic"),
                 "yt-music",
                 "local",
             ),
         ]
-        ranked = rank_projects("bright", projects)
-        self.assertEqual(ranked[0].project.name, "brightug")
+        ranked = rank_projects("harb", projects)
+        self.assertEqual(ranked[0].project.name, "harbor")
 
     def test_equal_strong_matches_fail_cleanly_without_tty(self) -> None:
         projects = [
-            Project("nottiesduel", Path("/work/nottiesduel"), "nottiesduel", "git"),
+            Project("garden", Path("/work/garden"), "garden", "git"),
             Project(
-                "nottiesduel-edgegap",
-                Path("/work/nottiesduel-edgegap"),
-                "nottiesduel-edgegap",
+                "garden-planner",
+                Path("/work/garden-planner"),
+                "garden-planner",
                 "git",
             ),
         ]
@@ -75,7 +75,7 @@ class DiscoveryTests(unittest.TestCase):
             config = Config(path=root / "config.toml", roots=(root,))
             with patch("repowright.discovery.discover", return_value=projects):
                 with self.assertRaisesRegex(RepowrightError, "Ambiguous project name"):
-                    resolve_project("duel", config)
+                    resolve_project("arden", config)
 
     def test_current_project_can_be_outside_configured_roots(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

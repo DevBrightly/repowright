@@ -40,7 +40,7 @@ Commands that produce project data should remain suitable for shell pipelines.
 - `config.py`: config loading and defaults.
 - `cli.py`: argument parsing and user-facing command dispatch.
 
-## Non-goals for 0.1
+## Non-goals
 
 - Running or supervising application dev servers.
 - Managing cloud infrastructure.

@@ -13,15 +13,15 @@ from repowright.models import GitSummary, Project
 class DisplayTests(unittest.TestCase):
     def setUp(self) -> None:
         self.clean = Project(
-            "atlas",
-            Path.home() / "Projects" / "devbrightly" / "atlas",
-            "atlas",
+            "harbor",
+            Path.home() / "Projects" / "studio" / "harbor",
+            "harbor",
             "git",
         )
         self.dirty = Project(
-            "campaign",
-            Path.home() / "Projects" / "devbrightly" / "campaign",
-            "campaign",
+            "recipe",
+            Path.home() / "Projects" / "studio" / "recipe",
+            "recipe",
             "git",
         )
         self.local = Project(
@@ -39,7 +39,7 @@ class DisplayTests(unittest.TestCase):
             ),
             self.dirty.path: GitSummary(
                 is_git=True,
-                branch="feat/filters",
+                branch="feat/search",
                 changed=4,
                 ahead=2,
                 behind=1,
@@ -65,7 +65,7 @@ class DisplayTests(unittest.TestCase):
         self.assertIn("2 out · 1 in", output)
         self.assertIn("local only", output)
         self.assertIn("PATH", output)
-        self.assertIn("~/Projects/devbrightly/campaign", output)
+        self.assertIn("~/Projects/studio/recipe", output)
         self.assertIn("3 projects", output)
         self.assertIn("2 with unsaved changes", output)
 
@@ -86,7 +86,7 @@ class DisplayTests(unittest.TestCase):
             show_paths=True,
         )
         self.assertIn("PATH", output)
-        self.assertIn("atlas", output)
+        self.assertIn("harbor", output)
 
     def test_ansi_is_only_added_when_requested(self) -> None:
         plain = render_project_list([self.clean], self.summaries, columns=130)

@@ -8,20 +8,20 @@ its path, jump into it, inspect it, commit it, push it, or publish it to GitHub
 from one small CLI.
 
 ```text
-$ rw ship campaign -m "fix task filters"
+$ rw ship recipe -m "add recipe search"
 
-notties-campaign · feat/admin-task-manager
+recipe-box · feat/search
 4 unsaved change(s)
-  M src/app/tasks/page.tsx
-  M src/components/task-list.tsx
-  A src/lib/filters.ts
-  M tests/tasks.test.ts
+  M src/app/recipes/page.tsx
+  M src/components/recipe-list.tsx
+  A src/lib/search.ts
+  M tests/recipes.test.ts
 
  4 files changed, 82 insertions(+), 17 deletions(-)
 
-Save as: fix task filters
+Save as: add recipe search
 Checks: pnpm test
-Send: feat/admin-task-manager → git@github.com:DevBrightly/notties-campaign.git
+Send: feat/search → git@github.com:DevBrightly/recipe-box.git
 
 Save these changes and send them to GitHub? [y/N]
 ```
@@ -118,9 +118,9 @@ The default project root is `~/Projects`. Edit
 
 ```bash
 rw list
-rw path campaign
-rw open campaign
-rw status campaign
+rw path recipe
+rw open recipe
+rw status recipe
 ```
 
 `rw list` is terminal-aware. It uses the available width, shows paths when there
@@ -130,10 +130,10 @@ GitHub, projects that are local only, and projects that are not repos:
 ```text
 RepoWright · 3 projects
 
-PROJECT            BRANCH                  CHANGES          SYNC
-atlas-ui           main                    ✓ clean          —
-notties-campaign   feat/admin-task-manager ● 11 unsaved     2 to send
-brightug           main                    ✓ clean          local only
+PROJECT            BRANCH          CHANGES        SYNC
+harbor-dashboard   main            ✓ clean        —
+recipe-box         feat/search     ● 11 unsaved   2 to send
+trail-cli          main            ✓ clean        local only
 
 3 projects · 1 with unsaved changes · 1 ready to send · 1 not on GitHub
 ```
@@ -144,19 +144,19 @@ color for a specific command.
 From outside a project, ship it by name:
 
 ```bash
-rw ship campaign -m "fix task filters"
+rw ship recipe -m "add recipe search"
 ```
 
 From inside a project, the name is optional:
 
 ```bash
-rw ship -m "fix task filters"
+rw ship -m "add recipe search"
 ```
 
 Inspect the plan without staging, committing, or pushing:
 
 ```bash
-rw ship campaign -m "fix task filters" --dry-run
+rw ship recipe -m "add recipe search" --dry-run
 ```
 
 ## Matching projects
@@ -180,7 +180,7 @@ The current directory is preferred automatically when a command can operate on
 
 | Command | Purpose |
 | --- | --- |
-| `rw list` | List discovered projects and Git state |
+| `rw list` (`rw ls`) | List discovered projects and Git state |
 | `rw status [project]` | Inspect one project or the whole collection |
 | `rw path [project]` | Print only a project path |
 | `rw current` | Print the current project path |
@@ -229,8 +229,8 @@ steps.
 work out of the commit, list paths or choose hunks interactively:
 
 ```bash
-rw save -m "add task filters" --only src/tasks.py --only tests/test_tasks.py
-rw save -m "add task filters" --patch
+rw save -m "add recipe search" --only src/search.py --only tests/test_search.py
+rw save -m "add recipe search" --patch
 ```
 
 The same flags work with `ship`.
@@ -241,7 +241,7 @@ Run the project's verification without staging or committing:
 
 ```bash
 rw check
-rw check campaign
+rw check recipe
 ```
 
 RepoWright uses `verification.commands` when configured. Otherwise it detects a
@@ -253,7 +253,7 @@ version, runs verification, commits, and tags:
 ```bash
 rw release patch
 rw release minor --push
-rw release campaign 1.2.0 --dry-run
+rw release recipe 1.2.0 --dry-run
 ```
 
 It detects `package.json`, `manifest.json`, `pyproject.toml`, `Cargo.toml`, and
@@ -284,9 +284,9 @@ support `--dry-run`.
 ## Publishing
 
 ```bash
-rw publish campaign --private
-rw publish campaign --private --push
-rw publish campaign --public --description "A local task manager"
+rw publish recipe --private
+rw publish recipe --private --push
+rw publish recipe --public --description "A local recipe collection"
 ```
 
 RepoWright detects the authenticated GitHub owner with `gh` unless `--owner` or
@@ -382,6 +382,6 @@ feature proposals belong in [GitHub Issues](https://github.com/DevBrightly/repow
 
 ## Status
 
-RepoWright is at `0.1.1`. The core is usable today, but the public API, config
+RepoWright is at `0.2.0`. The core is usable today, but the public API, config
 schema, and platform adapters may evolve before `1.0`. See
 [CHANGELOG.md](CHANGELOG.md) for the current release.

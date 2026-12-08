@@ -351,7 +351,7 @@ def _return_to_base(project: Project, base: str) -> None:
         return
     fetched = run(["git", "fetch", "origin"], cwd=project.path)
     if fetched.returncode != 0:
-        print("Merged, but fetching origin failed. Run `rw sync` when it is reachable.")
+        print("Merged, but fetching origin failed. Check your connection and run `git fetch origin`.")
         return
     current = run(["git", "branch", "--show-current"], cwd=project.path).stdout.strip()
     if current != base:
@@ -366,4 +366,4 @@ def _return_to_base(project: Project, base: str) -> None:
             return
     pulled = run(["git", "pull", "--ff-only"], cwd=project.path)
     if pulled.returncode != 0:
-        print(f"Merged, but {base} could not fast-forward. Run `rw sync`.")
+        print(f"Merged, but {base} could not fast-forward. Run `git pull --ff-only`.")
