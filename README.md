@@ -1,5 +1,7 @@
 # RepoWright
 
+[![CI](https://github.com/DevBrightly/repowright/actions/workflows/ci.yml/badge.svg)](https://github.com/DevBrightly/repowright/actions/workflows/ci.yml)
+
 **Craft locally. Ship cleanly.**
 
 RepoWright is a local project manager and shipping workflow for people who have
