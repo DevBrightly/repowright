@@ -1,6 +1,9 @@
 <p align="center">
   <a href="https://repowright.vercel.app">
-    <img src="assets/logo.svg" width="84" alt="RepoWright logo">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+      <img src="assets/logo.svg" width="84" alt="RepoWright logo">
+    </picture>
   </a>
 </p>
 

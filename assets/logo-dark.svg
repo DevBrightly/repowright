@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RepoWright">
+  <rect width="64" height="64" rx="14" fill="#e9ebee"/>
+  <text x="32" y="42" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24" font-weight="700" fill="#0f1115">rw</text>
+  <circle cx="51" cy="13" r="5" fill="#4f8fe8"/>
+</svg>
