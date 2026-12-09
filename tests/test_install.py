@@ -89,6 +89,8 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_powershell_installer_dry_run_mentions_the_directory_hint(self) -> None:
+        if sys.platform != "win32":
+            self.skipTest("install.ps1 targets Windows")
         pwsh = shutil.which("pwsh")
         if not pwsh:
             self.skipTest("pwsh is not installed")
