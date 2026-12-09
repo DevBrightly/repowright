@@ -347,6 +347,9 @@ Add this to your shell configuration if you want `rw cd project-name`:
 eval "$(rw shell-init zsh)"   # bash, zsh, or fish
 ```
 
+Without this setup, `rw cd` explains how to enable it. `rw path` still prints a
+project path without changing directories.
+
 Add shell completion:
 
 ```bash

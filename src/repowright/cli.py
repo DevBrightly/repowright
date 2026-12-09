@@ -43,6 +43,7 @@ COMMANDS = (
     "list",
     "status",
     "path",
+    "cd",
     "current",
     "open",
     "terminal",
@@ -426,6 +427,18 @@ def command_brief(args: argparse.Namespace) -> None:
     print(f"Build brief: {path}")
 
 
+def command_cd(args: argparse.Namespace) -> None:
+    shell = Path(os.environ.get("SHELL", "")).name
+    if shell not in {"bash", "zsh", "fish"}:
+        shell = "bash"
+    raise RepowrightError(
+        "`rw cd` needs shell integration.\n"
+        f'Add `eval "$(rw shell-init {shell})"` to your shell profile, '
+        "then restart the shell.\n"
+        "To print a project path instead, run `rw path PROJECT`."
+    )
+
+
 def _shell_init(shell: str) -> str:
     common_zsh = """\
 rw() {
@@ -481,7 +494,7 @@ _rw_complete() {{
     COMPREPLY=( $(compgen -W "{command_words}" -- "$cur") )
     return
   fi
-  project_commands="status path open terminal git docs check release pr save push ship undo publish brief"
+  project_commands="status path cd open terminal git docs check release pr save push ship undo publish brief"
   if [[ " $project_commands " == *" ${{COMP_WORDS[1]}} "* ]]; then
     COMPREPLY=( $(compgen -W "$(command rw list --names 2>/dev/null)" -- "$cur") )
   fi
@@ -499,7 +512,7 @@ _rw() {{
     return
   fi
   case $words[2] in
-    status|path|open|terminal|git|docs|check|release|pr|save|push|ship|undo|publish|brief)
+    status|path|cd|open|terminal|git|docs|check|release|pr|save|push|ship|undo|publish|brief)
       projects=(${{(f)"$(command rw list --names 2>/dev/null)"}})
       _describe 'project' projects
       ;;
@@ -513,7 +526,7 @@ complete -c rw -f
 for cmd in {command_words}
     complete -c rw -n "__fish_use_subcommand" -a $cmd
 end
-complete -c rw -n "__fish_seen_subcommand_from status path open terminal git docs check release pr save push ship undo publish brief" -a "(command rw list --names 2>/dev/null)"
+complete -c rw -n "__fish_seen_subcommand_from status path cd open terminal git docs check release pr save push ship undo publish brief" -a "(command rw list --names 2>/dev/null)"
 """
     raise RepowrightError("Supported shells: bash, zsh, fish.")
 
@@ -562,6 +575,7 @@ Setup
 
 More
   rw path [project]       print a project path
+  rw cd [project]         change directory (needs shell integration)
   rw current              print the current project path
   rw terminal [project]   open a terminal in a project
   rw git [project]        open the configured Git UI
@@ -676,6 +690,10 @@ def build_parser() -> argparse.ArgumentParser:
     path = sub.add_parser("path", help=argparse.SUPPRESS)
     path.add_argument("name", nargs="?")
     path.set_defaults(func=command_path)
+
+    cd = sub.add_parser("cd", help=argparse.SUPPRESS)
+    cd.add_argument("name", nargs="?")
+    cd.set_defaults(func=command_cd)
 
     current = sub.add_parser("current", help=argparse.SUPPRESS)
     current.add_argument("--json", action="store_true")

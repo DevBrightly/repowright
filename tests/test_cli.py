@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import io
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from repowright.cli import build_parser, interactive
+from repowright.cli import build_parser, interactive, main
 
 
 class ParserTests(unittest.TestCase):
@@ -97,6 +97,17 @@ class ParserTests(unittest.TestCase):
                 interactive()
         self.assertIn("Start here", output.getvalue())
         self.assertIn("rw ship", output.getvalue())
+
+    def test_cd_explains_that_it_needs_shell_integration(self) -> None:
+        error = io.StringIO()
+        with patch.dict("os.environ", {"SHELL": "/bin/zsh"}):
+            with redirect_stderr(error):
+                code = main(["cd", "demo"])
+        self.assertEqual(code, 1)
+        message = error.getvalue()
+        self.assertIn("`rw cd` needs shell integration", message)
+        self.assertIn('eval "$(rw shell-init zsh)"', message)
+        self.assertIn("rw path PROJECT", message)
 
 
 if __name__ == "__main__":
