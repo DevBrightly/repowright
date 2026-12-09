@@ -428,7 +428,7 @@ def command_brief(args: argparse.Namespace) -> None:
 
 
 def command_cd(args: argparse.Namespace) -> None:
-    shell = Path(os.environ.get("SHELL", "")).name
+    shell = os.path.basename(os.environ.get("SHELL", ""))
     if shell in {"bash", "zsh", "fish"}:
         raise RepowrightError(
             "`rw cd` needs shell integration; a command cannot change your "
