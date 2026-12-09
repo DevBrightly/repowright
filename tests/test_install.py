@@ -37,10 +37,26 @@ class InstallScriptTests(unittest.TestCase):
             [shell, str(SHELL_INSTALLER), "--dry-run"],
             capture_output=True,
             text=True,
+            env={**os.environ, "SHELL": "/bin/zsh"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("uv tool install", result.stdout)
         self.assertIn("rw doctor", result.stdout)
+        self.assertIn('eval "$(rw shell-init zsh)"', result.stdout)
+
+    def test_shell_installer_dry_run_survives_missing_shell(self) -> None:
+        self.skip_on_windows()
+        shell = shutil.which("sh")
+        if not shell:
+            self.skipTest("no POSIX shell available")
+        environment = {key: value for key, value in os.environ.items() if key != "SHELL"}
+        result = subprocess.run(
+            [shell, str(SHELL_INSTALLER), "--dry-run"],
+            capture_output=True,
+            text=True,
+            env=environment,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_shell_installer_rejects_unknown_options(self) -> None:
         self.skip_on_windows()
@@ -71,6 +87,18 @@ class InstallScriptTests(unittest.TestCase):
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_powershell_installer_dry_run_mentions_the_directory_hint(self) -> None:
+        pwsh = shutil.which("pwsh")
+        if not pwsh:
+            self.skipTest("pwsh is not installed")
+        result = subprocess.run(
+            [pwsh, "-NoProfile", "-File", str(POWERSHELL_INSTALLER), "-DryRun"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Set-Location (rw path PROJECT)", result.stdout)
 
 
 if __name__ == "__main__":

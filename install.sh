@@ -117,3 +117,13 @@ say ""
 say "Next steps:"
 say "  rw doctor    check Git, GitHub CLI, and your project folders"
 say "  rw           see your projects and choose what to do"
+
+shell_name=${SHELL:-}
+shell_name=${shell_name##*/}
+case "$shell_name" in
+    bash|zsh|fish)
+        say ""
+        say 'Optional: enable `rw cd` by adding this to your shell profile:'
+        say "  eval \"\$(rw shell-init $shell_name)\""
+        ;;
+esac

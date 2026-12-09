@@ -41,6 +41,8 @@ All notable changes to RepoWright are documented here. The project follows
   accepting loosely coerced values.
 - `rw cd` without shell integration now explains how to enable it instead of
   failing with an argument-parsing error.
+- `rw init` and the installers now print the one-line shell setup for `rw cd`
+  (or the PowerShell `Set-Location` alternative).
 
 ## [0.1.1] - 2026-11-26
 

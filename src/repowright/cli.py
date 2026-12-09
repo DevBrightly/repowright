@@ -209,12 +209,26 @@ def command_docs(args: argparse.Namespace) -> None:
     print(f"Opened {open_project_docs(project, config)}")
 
 
+def _shell_integration_hint() -> str | None:
+    shell = os.path.basename(os.environ.get("SHELL", ""))
+    if shell in {"bash", "zsh", "fish"}:
+        return (
+            "Optional: enable `rw cd` by adding this to your shell profile:\n"
+            f'  eval "$(rw shell-init {shell})"'
+        )
+    return None
+
+
 def command_init(args: argparse.Namespace) -> None:
     path = Path(args.config).expanduser() if args.config else default_config_path()
     existing = path.exists()
     write_starter_config(path, force=args.force)
     print(f"{'Updated' if existing else 'Created'} {path}")
     print("Review discovery.roots, then run `rw doctor`.")
+    hint = _shell_integration_hint()
+    if hint:
+        print()
+        print(hint)
 
 
 def command_doctor(args: argparse.Namespace) -> None:

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from repowright.cli import build_parser, interactive, main
@@ -117,6 +119,16 @@ class ParserTests(unittest.TestCase):
                     code = main(["cd", "demo"])
         self.assertEqual(code, 1)
         self.assertIn("Set-Location (rw path PROJECT)", error.getvalue())
+
+    def test_init_prints_the_shell_integration_hint(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "config.toml"
+            output = io.StringIO()
+            with patch.dict("os.environ", {"SHELL": "/bin/zsh"}):
+                with redirect_stdout(output):
+                    code = main(["--config", str(config), "init"])
+        self.assertEqual(code, 0)
+        self.assertIn('eval "$(rw shell-init zsh)"', output.getvalue())
 
 
 if __name__ == "__main__":
