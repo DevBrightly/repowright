@@ -109,6 +109,15 @@ class ParserTests(unittest.TestCase):
         self.assertIn('eval "$(rw shell-init zsh)"', message)
         self.assertIn("rw path PROJECT", message)
 
+    def test_cd_suggests_powershell_on_windows(self) -> None:
+        error = io.StringIO()
+        with patch.dict("os.environ", {"SHELL": ""}):
+            with patch("repowright.cli.os.name", "nt"):
+                with redirect_stderr(error):
+                    code = main(["cd", "demo"])
+        self.assertEqual(code, 1)
+        self.assertIn("Set-Location (rw path PROJECT)", error.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -429,12 +429,21 @@ def command_brief(args: argparse.Namespace) -> None:
 
 def command_cd(args: argparse.Namespace) -> None:
     shell = Path(os.environ.get("SHELL", "")).name
-    if shell not in {"bash", "zsh", "fish"}:
-        shell = "bash"
+    if shell in {"bash", "zsh", "fish"}:
+        raise RepowrightError(
+            "`rw cd` needs shell integration; a command cannot change your "
+            "shell's directory.\n"
+            f'Add `eval "$(rw shell-init {shell})"` to your shell profile, '
+            "then restart the shell.\n"
+            "To print a project path instead, run `rw path PROJECT`."
+        )
+    if os.name == "nt":
+        raise RepowrightError(
+            "`rw cd` needs bash, zsh, or fish.\n"
+            "In PowerShell, use `Set-Location (rw path PROJECT)` instead."
+        )
     raise RepowrightError(
-        "`rw cd` needs shell integration.\n"
-        f'Add `eval "$(rw shell-init {shell})"` to your shell profile, '
-        "then restart the shell.\n"
+        "`rw cd` needs bash, zsh, or fish shell integration.\n"
         "To print a project path instead, run `rw path PROJECT`."
     )
 
