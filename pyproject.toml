@@ -28,7 +28,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/DevBrightly/repowright"
+Homepage = "https://repowright.vercel.app"
+Documentation = "https://repowright.vercel.app"
+Source = "https://github.com/DevBrightly/repowright"
 Issues = "https://github.com/DevBrightly/repowright/issues"
 Changelog = "https://github.com/DevBrightly/repowright/blob/main/CHANGELOG.md"
 

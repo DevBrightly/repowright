@@ -1,13 +1,36 @@
-# RepoWright
+<p align="center">
+  <a href="https://repowright.vercel.app">
+    <img src="assets/logo.svg" width="84" alt="RepoWright logo">
+  </a>
+</p>
 
-[![CI](https://github.com/DevBrightly/repowright/actions/workflows/ci.yml/badge.svg)](https://github.com/DevBrightly/repowright/actions/workflows/ci.yml)
+<h1 align="center">RepoWright</h1>
 
-**Craft locally. Ship cleanly.**
+<p align="center"><strong>Craft locally. Ship cleanly.</strong></p>
+
+<p align="center">
+  Find, open, check, save, and ship your projects from one small terminal tool.
+</p>
+
+<p align="center">
+  <a href="https://repowright.vercel.app"><img src="https://img.shields.io/badge/website-repowright.vercel.app-1c62c9" alt="Website"></a>
+  <a href="https://pypi.org/project/repowright/"><img src="https://img.shields.io/pypi/v/repowright?label=PyPI" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/repowright/"><img src="https://img.shields.io/pypi/dm/repowright?label=downloads" alt="PyPI downloads"></a>
+  <a href="https://pypi.org/project/repowright/"><img src="https://img.shields.io/pypi/pyversions/repowright?label=Python" alt="Supported Python versions"></a>
+  <a href="https://github.com/DevBrightly/repowright/actions/workflows/ci.yml"><img src="https://github.com/DevBrightly/repowright/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/DevBrightly/repowright/blob/main/LICENSE"><img src="https://img.shields.io/github/license/DevBrightly/repowright" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://repowright.vercel.app">Documentation</a> ·
+  <a href="https://repowright.vercel.app/install.html">Install</a> ·
+  <a href="https://pypi.org/project/repowright/">PyPI</a>
+</p>
 
 RepoWright is a local project manager and shipping workflow for people who have
-too many repositories to keep in their head. Find any project without remembering
-its path, jump into it, inspect it, commit it, push it, or publish it to GitHub
-from one small CLI.
+too many repositories to keep in their head. Find any project without
+remembering its path, jump into it, inspect it, commit it, push it, or publish
+it to GitHub from one small CLI.
 
 ```text
 $ rw ship recipe -m "add recipe search"
