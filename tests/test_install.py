@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -11,6 +13,10 @@ POWERSHELL_INSTALLER = ROOT / "install.ps1"
 
 
 class InstallScriptTests(unittest.TestCase):
+    def skip_on_windows(self) -> None:
+        if sys.platform == "win32":
+            self.skipTest("install.sh refuses Windows; use install.ps1")
+
     def test_shell_installer_parses(self) -> None:
         shell = shutil.which("bash") or shutil.which("sh")
         if not shell:
@@ -23,6 +29,7 @@ class InstallScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_shell_installer_dry_run_shows_the_plan(self) -> None:
+        self.skip_on_windows()
         shell = shutil.which("sh")
         if not shell:
             self.skipTest("no POSIX shell available")
@@ -36,6 +43,7 @@ class InstallScriptTests(unittest.TestCase):
         self.assertIn("rw doctor", result.stdout)
 
     def test_shell_installer_rejects_unknown_options(self) -> None:
+        self.skip_on_windows()
         shell = shutil.which("sh")
         if not shell:
             self.skipTest("no POSIX shell available")

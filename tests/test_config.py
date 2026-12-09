@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -22,7 +23,7 @@ class ConfigTests(unittest.TestCase):
             config_path.write_text(
                 f"""
 [discovery]
-roots = ["{projects}", "{plugins}"]
+roots = [{json.dumps(str(projects))}, {json.dumps(str(plugins))}]
 max_depth = 2
 follow_nested_repos = true
 

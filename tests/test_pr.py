@@ -4,6 +4,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -12,6 +13,7 @@ from unittest.mock import patch
 
 from repowright.models import Project, RepowrightError
 from repowright.pr import create_pr, merge_pr, pr_status
+from repowright.process import run as real_run
 
 FAKE_GH = """#!/usr/bin/env python3
 import json
@@ -66,11 +68,8 @@ class PullRequestTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.origin = self.root / "origin.git"
         self.project_path = self.root / "project"
-        self.bin = self.root / "bin"
-        self.bin.mkdir()
-        gh = self.bin / "gh"
+        gh = self.root / "gh_fake.py"
         gh.write_text(FAKE_GH)
-        gh.chmod(0o755)
         self.state_path = self.root / "gh-state.json"
         self.log_path = self.root / "gh-log.jsonl"
         self.write_state({})
@@ -93,10 +92,18 @@ class PullRequestTests(unittest.TestCase):
         git(self.project_path, "push", "-u", "origin", "feature")
 
         self.project = Project("demo", self.project_path, "demo", "git")
+
+        def route_gh(args: list[str], cwd: Path | None = None, **kwargs: object):
+            if args and Path(args[0]).name in {"gh", "gh.exe"}:
+                args = [sys.executable, str(gh), *args[1:]]
+            return real_run(args, cwd=cwd, **kwargs)
+
+        self.gh_patch = patch("repowright.pr.run", side_effect=route_gh)
+        self.gh_patch.start()
+        self.addCleanup(self.gh_patch.stop)
         self.environment = patch.dict(
             os.environ,
             {
-                "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_GH_STATE": str(self.state_path),
                 "FAKE_GH_LOG": str(self.log_path),
             },
