@@ -94,13 +94,17 @@ class PullRequestTests(unittest.TestCase):
         self.project = Project("demo", self.project_path, "demo", "git")
 
         def route_gh(args: list[str], cwd: Path | None = None, **kwargs: object):
-            if args and Path(args[0]).name in {"gh", "gh.exe"}:
+            name = Path(args[0]).name.lower() if args else ""
+            if args and (args[0] == str(gh) or name in {"gh", "gh.exe", "gh.cmd"}):
                 args = [sys.executable, str(gh), *args[1:]]
             return real_run(args, cwd=cwd, **kwargs)
 
         self.gh_patch = patch("repowright.pr.run", side_effect=route_gh)
         self.gh_patch.start()
         self.addCleanup(self.gh_patch.stop)
+        self.gh_resolver = patch("repowright.pr._gh", return_value=str(gh))
+        self.gh_resolver.start()
+        self.addCleanup(self.gh_resolver.stop)
         self.environment = patch.dict(
             os.environ,
             {
